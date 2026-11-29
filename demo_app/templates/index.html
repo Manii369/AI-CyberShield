@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Customer integration demo</title>
+</head>
+<body>
+  <main>
+    <h1>Customer application integration demo</h1>
+    <p>This separate sample application sends a clearly labelled connection test to AI CyberShield.</p>
+    <p>The test confirms event delivery only; it does not represent a security finding. It never submits request bodies, passwords, cookies, or session tokens.</p>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <p role="status" data-category="{{ category }}">{{ message }}</p>
+      {% endfor %}
+    {% endwith %}
+    <form method="post" action="{{ url_for('report_event') }}">
+      <input type="hidden" name="csrf_token" value="{{ session['csrf_token'] }}">
+      <button type="submit">Send integration test event</button>
+    </form>
+    <h2>Local sample-app report history</h2>
+    <ul>
+      {% for event in events %}
+      <li>{{ event.event_type }} · {{ event.result }} · {{ event.created_at }}{% if event.event_id %} · platform event {{ event.event_id }}{% endif %}</li>
+      {% else %}
+      <li>No events submitted yet.</li>
+      {% endfor %}
+    </ul>
+    <p>Event ingestion records signals; it does not inspect or protect this application in real time.</p>
+  </main>
+</body>
+</html>

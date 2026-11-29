@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Request rejected · AI CyberShield{% endblock %}
+{% block content %}
+<section class="error-card card">
+  <div class="error-mark">!</div>
+  <div class="card-kicker">REQUEST NOT COMPLETED · {{ code }}</div>
+  <h1>Request rejected safely</h1>
+  <p>{{ message }}</p>
+  <a class="button button-primary" href="{{ url_for('dashboard') if session.get('user_id') else url_for('login') }}">Return to safety</a>
+</section>
+{% endblock %}

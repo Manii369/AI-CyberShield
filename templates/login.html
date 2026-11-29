@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Sign in · AI CyberShield{% endblock %}
+{% block content %}
+<section class="auth-layout">
+  <div class="auth-intro">
+    <div class="eyebrow"><span class="status-dot"></span> LOCAL PROTECTION LAB</div>
+    <h1>See threats.<br><span>Stop them safely.</span></h1>
+    <p>A contained web application security demonstration with transparent, rule-based detection and an auditable event trail.</p>
+    <div class="auth-points">
+      <div><span class="point-icon">01</span><span><strong>Detect</strong><small>Identify simulated injection and script payloads.</small></span></div>
+      <div><span class="point-icon">02</span><span><strong>Protect</strong><small>Reject suspicious input before application queries.</small></span></div>
+      <div><span class="point-icon">03</span><span><strong>Explain</strong><small>Review timestamped events in the dashboard.</small></span></div>
+    </div>
+  </div>
+  <section class="card login-card">
+    <div class="card-kicker">{% if config.DEMO_MODE %}DEMO ACCESS{% else %}ACCOUNT ACCESS{% endif %}</div>
+    <h2>Welcome back</h2>
+    <p class="muted">Sign in to open the protected demo environment.</p>
+    <form method="post" action="{{ url_for('login') }}" class="form-stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label for="username">Username</label>
+      <input id="username" name="username" autocomplete="username" maxlength="80" required>
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required>
+      <button class="button button-primary button-wide" type="submit">Sign in securely <span>→</span></button>
+    </form>
+    <p><a href="{{ url_for('request_password_reset') }}">Forgot your password?</a></p>
+    {% if config.DEMO_MODE %}
+    <div class="demo-hint"><span class="hint-lock">◇</span><span>Fictional seeded accounts · credentials in README</span></div>
+    {% endif %}
+  </section>
+</section>
+{% endblock %}

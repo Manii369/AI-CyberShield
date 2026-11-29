@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% block title %}Small Business Security Workspace · AI CyberShield{% endblock %}
+{% block head_extra %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='homepage/homepage.css') }}">
+{% endblock %}
+{% block content %}
+<div class="business-workspace">
+  <header class="business-workspace-heading">
+    <div>
+      <p class="section-overline">Welcome back, {{ session.get('username') }}</p>
+      <p class="section-overline">SMALL BUSINESS WORKSPACE · LOCAL APP ACTIVITY</p>
+      <h1>Your security overview</h1>
+      <p>Review findings and events recorded by this AI CyberShield demonstration. It does not monitor external websites or networks.</p>
+    </div>
+    <a class="button button-outline" href="{{ url_for('organizations') }}">Workspace settings</a>
+  </header>
+
+  <nav class="business-quick-actions" aria-label="Workspace tools">
+    <a href="{{ url_for('search') }}">
+      <span class="business-action-icon" aria-hidden="true">⌕</span>
+      <span><strong>Security Search</strong><small>Try the protected demo search</small></span>
+      <span class="business-action-arrow" aria-hidden="true">→</span>
+    </a>
+    <a href="{{ url_for('test_lab') }}">
+      <span class="business-action-icon business-action-violet" aria-hidden="true">◈</span>
+      <span><strong>Test Lab</strong><small>Explore bundled security examples</small></span>
+      <span class="business-action-arrow" aria-hidden="true">→</span>
+    </a>
+  </nav>
+
+  <section class="business-overview" aria-labelledby="business-findings-title">
+    <div class="business-section-heading">
+      <div>
+        <p class="section-overline">OPEN FINDINGS</p>
+        <h2 id="business-findings-title">Items to review</h2>
+      </div>
+      <a href="{{ url_for('findings') }}">Review findings <span aria-hidden="true">→</span></a>
+    </div>
+    <div class="business-severity-grid">
+      {% for level, label in [('high', 'High'), ('medium', 'Medium'), ('low', 'Low')] %}
+      <article class="business-severity-card severity-{{ level }}">
+        <span>{{ label }} severity</span>
+        <strong id="open-findings-{{ level }}">{{ dashboard_data.open_findings[level] }}</strong>
+        <small>Open findings in this workspace</small>
+      </article>
+      {% endfor %}
+    </div>
+    {% if open_findings %}
+    <div class="business-finding-list">
+      {% for finding in open_findings[:5] %}
+      <article class="business-finding-row" id="finding-{{ finding.public_id }}">
+        <span class="business-finding-mark severity-{{ finding.severity }}" aria-hidden="true"></span>
+        <div>
+          <strong>{{ finding.event_type|replace('_', ' ')|title }}</strong>
+          <p>
+            {% if finding.event_type == 'sql_injection_attempt' %}
+            A submitted value looked like an attempt to alter a database query. The local rule rejected it before any query ran.
+            {% elif finding.event_type == 'xss_attempt' %}
+            A submitted value looked like browser script content. The local rule rejected it before display.
+            {% else %}
+            {{ finding.detection_explanation }}
+            {% endif %}
+          </p>
+          <small>{{ finding.evidence_count }} related event{{ '' if finding.evidence_count == 1 else 's' }} · Last seen {{ finding.last_observed_at }}</small>
+        </div>
+        <span class="business-status">{{ finding.status|title }}</span>
+      </article>
+      {% endfor %}
+      {% if open_findings|length > 5 %}
+      <a class="business-more-link" href="{{ url_for('findings') }}">View all {{ open_findings|length }} open findings →</a>
+      {% endif %}
+    </div>
+    {% else %}
+    <div class="business-empty-state">
+      <strong>No open findings recorded</strong>
+      <p>This only describes current local demo records; it is not a guarantee that a system is secure.</p>
+      <a href="{{ url_for('test_lab') }}">Explore the Test Lab <span aria-hidden="true">→</span></a>
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="business-recommendations" aria-labelledby="next-steps-title">
+    <div class="business-section-heading">
+      <div><p class="section-overline">EVIDENCE-BASED FOLLOW-UP</p><h2 id="next-steps-title">Recommended next steps</h2></div>
+    </div>
+    {% if recommendations %}
+    <ol class="business-recommendation-list">
+      {% for recommendation in recommendations[:4] %}
+      <li>
+        <span class="recommendation-index">{{ loop.index }}</span>
+        <div>
+          <strong>Review {{ recommendation.event_type|replace('_', ' ')|title }}</strong>
+          <p>{{ recommendation.message }}</p>
+        </div>
+        <a href="{{ url_for('findings') }}#finding-{{ recommendation.public_id }}" aria-label="Review this finding">Review</a>
+      </li>
+      {% endfor %}
+    </ol>
+    {% else %}
+    <div class="business-empty-state compact-empty">
+      <strong>No evidence-based follow-up is pending.</strong>
+      <p>New recommendations appear when this workspace records an open deterministic finding.</p>
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="business-activity command-panel" data-dashboard-refresh="{{ url_for('dashboard_data') }}" aria-labelledby="business-activity-title">
+    <div class="business-section-heading">
+      <div><p class="section-overline">RECENT ACTIVITY · LOCAL APPLICATION</p><h2 id="business-activity-title">What happened</h2></div>
+      <span class="business-freshness" id="business-event-freshness">
+        {% if dashboard_data.latest_event %}
+        Latest recorded event: {{ dashboard_data.latest_event.occurred_at }} · {{ source_labels.get(dashboard_data.latest_event.source, 'Application event') }}
+        {% else %}
+        No events have been recorded in this workspace.
+        {% endif %}
+      </span>
+    </div>
+    <div class="business-metric-compat" aria-hidden="true">
+      <span id="total-requests">{{ totals.total }}</span>
+      <span id="suspicious-events">{{ totals.suspicious }}</span>
+      <span id="blocked-requests">{{ totals.blocked }}</span>
+      <span id="risk-total">{{ risk_counts.low + risk_counts.medium + risk_counts.high }}</span>
+      {% for level in ['low', 'medium', 'high'] %}
+      <span id="risk-count-{{ level }}">{{ risk_counts[level] }}</span>
+      <progress id="risk-bar-{{ level }}" value="{{ risk_counts[level] }}" max="{{ risk_counts.low + risk_counts.medium + risk_counts.high or 1 }}"></progress>
+      {% endfor %}
+      <span id="events-count">{{ events|length }}</span>
+    </div>
+    <div class="business-refresh-state" role="status" aria-live="polite">
+      <span id="dashboard-refresh-state">Activity loaded from this workspace’s local records.</span>
+      <span id="dashboard-refresh-time">Updated when refreshed</span>
+      <span id="dashboard-refresh-error" role="alert" hidden>Could not refresh activity. The displayed events may be out of date.</span>
+    </div>
+    <div id="dashboard-events">
+      {% if events %}
+      <div class="table-wrap activity-table-wrap">
+        <table class="activity-table business-activity-table">
+          <thead><tr><th>ACTIVITY</th><th>WHEN (UTC)</th><th>SOURCE</th><th>SEVERITY</th><th>EXPLANATION</th><th>ACTION</th><th>FINDING STATUS</th></tr></thead>
+          <tbody id="recent-events">
+          {% for event in events %}
+          <tr>
+            <td class="event-name">{{ event.event_type|replace('_', ' ')|title }}</td>
+            <td class="event-time">{{ event.occurred_at }}</td>
+            <td>{{ source_labels.get(event.source, 'Application event') }}</td>
+            <td><span class="badge badge-{{ event.risk_level }}">{{ event.risk_level|title }}</span></td>
+            <td class="event-reason">{{ event.detection_reason }}</td>
+            <td class="action-label action-{{ event.action_taken }}">{{ event.action_taken|title }}</td>
+            <td>{{ event.finding_status|title if event.finding_status else 'No linked finding' }}</td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+      <div class="business-empty-state" id="events-empty" {% if events %}hidden{% endif %}>
+        <strong>No events recorded yet</strong>
+        <p>Activity appears here when the local application records requests and their outcomes.</p>
+        <a href="{{ url_for('test_lab') }}">Open Test Lab <span aria-hidden="true">→</span></a>
+      </div>
+      {% if not events %}
+      <div class="table-wrap activity-table-wrap" hidden>
+        <table class="activity-table business-activity-table">
+          <thead><tr><th>ACTIVITY</th><th>WHEN (UTC)</th><th>SOURCE</th><th>SEVERITY</th><th>EXPLANATION</th><th>ACTION</th><th>FINDING STATUS</th></tr></thead>
+          <tbody id="recent-events"></tbody>
+        </table>
+      </div>
+      {% endif %}
+    </div>
+    <p class="business-data-note">No external integrations are connected. This view does not include events from external applications.</p>
+  </section>
+</div>
+{% endblock %}

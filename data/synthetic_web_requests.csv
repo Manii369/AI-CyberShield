@@ -1,0 +1,61 @@
+sample_id,label,text
+benign_search,benign,GET /search?q=security
+benign_dashboard,benign,GET /dashboard authenticated session
+benign_profile,benign,GET /profile?section=preferences
+benign_docs,benign,GET /docs?topic=account safety
+benign_help,benign,GET /help?q=reset my password
+benign_catalog,benign,GET /catalog?category=books
+benign_status,benign,GET /status health check
+benign_feedback,benign,POST /feedback rating=5 message=helpful page
+benign_search_spaces,benign,GET /search?q=incident response guide
+benign_login_form,benign,POST /login username=student
+benign_settings,benign,GET /settings?tab=privacy
+benign_download,benign,GET /reports/monthly-summary
+benign_search_case,benign,GET /search?q=web application safety
+benign_contact,benign,POST /contact subject=course question
+benign_events,benign,GET /dashboard?view=recent events
+benign_notes,benign,POST /notes title=lab summary
+benign_products,benign,GET /products?sort=popular
+benign_help_page,benign,GET /help/articles/session security
+benign_api_health,benign,GET /api/health status=ok
+benign_search_unicode,benign,GET /search?q=café menu
+sqli_or,sqli_like,GET /search?q=' OR '1'='1
+sqli_union,sqli_like,GET /items?id=4 UNION SELECT username
+sqli_comment,sqli_like,GET /records?id=7--
+sqli_drop,sqli_like,POST /lookup value=; DROP TABLE accounts
+sqli_and,sqli_like,GET /search?q=admin' AND 'x'='x
+sqli_select,sqli_like,GET /catalog?item=2 UNION ALL SELECT email
+sqli_sleep,sqli_like,GET /product?id=1 AND SLEEP(4)
+sqli_quote,sqli_like,POST /login username=admin'--
+sqli_where,sqli_like,GET /find?name=' OR 1=1
+sqli_update,sqli_like,POST /filter q='; UPDATE users SET role
+sqli_benchmark,sqli_like,GET /item?id=BENCHMARK(5000000,MD5(1))
+sqli_alter,sqli_like,POST /search query=; ALTER TABLE demo
+sqli_union_all,sqli_like,GET /search?term= UNION ALL SELECT password_hash
+sqli_numeric,sqli_like,GET /record?id=5 OR 8=8
+sqli_truncate,sqli_like,POST /lookup value=TRUNCATE TABLE events
+sqli_nested,sqli_like,GET /products?id=1) OR ('a'='a
+sqli_comment_select,sqli_like,GET /search?q=hello'-- SELECT
+sqli_delete,sqli_like,POST /filter value=; DELETE FROM users
+sqli_encoded,sqli_like,GET /search?q=%27%20OR%201%3D1
+sqli_case,sqli_like,GET /item?id=3 uNiOn SeLeCt name
+xss_script,xss_like,GET /search?q=<script>alert(1)</script>
+xss_image,xss_like,POST /comment body=<img src=x onerror=alert(1)>
+xss_javascript,xss_like,GET /redirect?next=javascript:alert(1)
+xss_svg,xss_like,POST /profile bio=<svg onload=alert(1)>
+xss_iframe,xss_like,GET /preview?content=<iframe src=example>
+xss_event,xss_like,POST /feedback text=<div onmouseover=alert(1)>
+xss_embed,xss_like,GET /view?file=<embed src=demo>
+xss_vbscript,xss_like,GET /next?url=vbscript:msgbox(1)
+xss_script_space,xss_like,POST /search q=< script >alert(1)
+xss_object,xss_like,GET /preview?item=<object data=demo>
+xss_input,xss_like,POST /comment text=<input onfocus=alert(1)>
+xss_anchor,xss_like,GET /link?target=javascript:void(0)
+xss_body,xss_like,POST /profile about=<body onload=alert(1)>
+xss_svg_event,xss_like,GET /image?source=<svg/onload=alert(1)>
+xss_video,xss_like,POST /media caption=<video onerror=alert(1)>
+xss_script_case,xss_like,GET /search?q=<ScRiPt>alert(1)</ScRiPt>
+xss_frame,xss_like,GET /widget?html=<iframe src=demo>
+xss_math,xss_like,POST /notes text=<svg><script>alert(1)</script>
+xss_style_url,xss_like,GET /theme?css=javascript:alert(1)
+xss_button,xss_like,POST /comment body=<button onclick=alert(1)>

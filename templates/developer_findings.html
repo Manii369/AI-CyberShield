@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}Developer Findings · AI CyberShield{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div>
+    <div class="eyebrow">DEVELOPER WORKSPACE <span>/</span> FINDING LIFECYCLE</div>
+    <h1>Security findings</h1>
+    <p class="muted">Rule matches reference redacted local event evidence. Raw submitted values are not displayed.</p>
+  </div>
+  <a class="button button-outline" href="{{ url_for('test_lab') }}">Open Test Lab</a>
+</section>
+
+<section class="card developer-filters" aria-label="Filter findings">
+  <form method="get" action="{{ url_for('findings') }}">
+    <div>
+      <label for="finding-status-filter">Status</label>
+      <select id="finding-status-filter" name="status">
+        <option value="" {% if not status_filter %}selected{% endif %}>All statuses</option>
+        {% for status in ['open', 'acknowledged', 'resolved'] %}
+        <option value="{{ status }}" {% if status_filter == status %}selected{% endif %}>{{ status|title }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="finding-severity-filter">Severity</label>
+      <select id="finding-severity-filter" name="severity">
+        <option value="" {% if not severity_filter %}selected{% endif %}>All severities</option>
+        {% for severity in ['high', 'medium', 'low'] %}
+        <option value="{{ severity }}" {% if severity_filter == severity %}selected{% endif %}>{{ severity|title }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button class="button button-primary" type="submit">Apply filters</button>
+    <a class="button button-quiet" href="{{ url_for('findings') }}">Clear</a>
+  </form>
+</section>
+
+{% if findings %}
+<section class="developer-finding-list" aria-label="Workspace findings">
+  {% for finding in findings %}
+  {% set details = finding_details[finding.public_id] %}
+  <article class="card developer-finding-card" id="finding-{{ finding.public_id }}">
+    <header class="developer-finding-heading">
+      <div>
+        <p class="section-overline">Finding ID · <code>{{ finding.public_id }}</code></p>
+        <h2>{{ finding.event_type|replace('_', ' ')|title }}</h2>
+      </div>
+      <div class="developer-finding-tags">
+        <span class="badge badge-{{ finding.severity }}">{{ finding.severity|title }}</span>
+        <span class="developer-status status-{{ finding.status }}">{{ finding.status|title }}</span>
+      </div>
+    </header>
+    <dl class="developer-finding-metadata">
+      <div><dt>Detection source</dt><dd>{{ finding.detection_source }}</dd></div>
+      <div><dt>Rule version</dt><dd>{{ finding.rule_version or 'Not recorded on legacy evidence' }}</dd></div>
+      <div><dt>Created</dt><dd>{{ finding.created_at }}</dd></div>
+      <div><dt>Updated</dt><dd>{{ finding.updated_at }}</dd></div>
+      <div><dt>Evidence references</dt><dd>{{ finding.evidence_count }} event{{ '' if finding.evidence_count == 1 else 's' }}</dd></div>
+    </dl>
+    <p class="developer-detection-explanation">{{ finding.detection_explanation }}</p>
+
+    <details class="developer-evidence-details" open>
+      <summary>Event evidence <span>{{ details.evidence|length }} linked</span></summary>
+      {% if details.evidence %}
+      <div class="table-wrap activity-table-wrap">
+        <table class="activity-table developer-evidence-table">
+          <thead><tr><th>EVENT ID</th><th>TIMESTAMP (UTC)</th><th>SOURCE</th><th>RULE VERSION</th><th>RISK</th><th>REQUEST METADATA</th></tr></thead>
+          <tbody>
+          {% for event in details.evidence %}
+          <tr>
+            <td><code>{{ event.id }}</code></td>
+            <td>{{ event.occurred_at }}</td>
+            <td>{{ source_labels.get(event.source, 'Application event') }}</td>
+            <td>{{ event.rule_version or '—' }}</td>
+            <td>{{ event.risk_level|title }}</td>
+            <td>
+              <span>{{ event.request_details.method or '—' }} {{ event.request_details.path or '—' }}</span>
+              <small>Parameters: {{ event.request_details.parameter_count if event.request_details.parameter_count is defined else '—' }} · Response: {{ event.request_details.status if event.request_details.status is defined else '—' }}</small>
+            </td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="muted">No linked event evidence is available.</p>
+      {% endif %}
+    </details>
+
+    <details class="developer-history-details">
+      <summary>Status lifecycle <span>{{ details.history|length }} records</span></summary>
+      {% if details.history %}
+      <ol class="developer-history-list">
+        {% for transition in details.history %}
+        <li>
+          <time>{{ transition.changed_at }}</time>
+          <span>{{ transition.from_status|title if transition.from_status else 'Created' }} → {{ transition.to_status|title }}</span>
+        </li>
+        {% endfor %}
+      </ol>
+      {% else %}
+      <p class="muted">No status changes recorded.</p>
+      {% endif %}
+    </details>
+
+    {% if active_organization.role != 'viewer' %}
+    <form method="post" action="{{ url_for('update_finding', public_id=finding.public_id) }}" class="finding-status-form developer-status-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label for="developer-status-{{ loop.index }}">Change status</label>
+      <select id="developer-status-{{ loop.index }}" name="status">
+        <option value="" selected disabled>Choose a status</option>
+        {% if finding.status != 'open' %}<option value="open">Open</option>{% endif %}
+        {% if finding.status != 'acknowledged' %}<option value="acknowledged">Acknowledged</option>{% endif %}
+        {% if finding.status != 'resolved' %}<option value="resolved">Resolved</option>{% endif %}
+      </select>
+      <button class="button button-quiet" type="submit">Update status</button>
+    </form>
+    {% else %}
+    <p class="muted">Read only access · Your Viewer role cannot update finding status.</p>
+    {% endif %}
+  </article>
+  {% endfor %}
+</section>
+{% else %}
+<section class="business-empty-state">
+  <strong>No findings match these filters</strong>
+  <p>Findings are created from deterministic SQLi/XSS rules observed by this application. No external scan is performed.</p>
+  <a href="{{ url_for('test_lab') }}">Open bundled sample tests <span aria-hidden="true">→</span></a>
+</section>
+{% endif %}
+{% endblock %}

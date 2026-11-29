@@ -1,0 +1,14 @@
+{
+  "name": "ai-cybershield-express-example",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node app.js"
+  },
+  "dependencies": {
+    "@ai-cybershield/node-sdk": "file:../../sdk-node",
+    "express": "^5.1.0"
+  }
+}

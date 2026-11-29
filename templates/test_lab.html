@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block title %}Security Test Lab · AI CyberShield{% endblock %}
+{% block head_extra %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='homepage/homepage.css') }}">
+{% endblock %}
+{% block content %}
+<div class="lab-page">
+  <header class="lab-hero">
+    <div class="lab-hero-copy">
+      <p class="lab-eyebrow">SECURITY VALIDATION <span>/</span> LOCAL TEST LAB</p>
+      <h1>Test safely.<br><span>Understand the signal.</span></h1>
+      <p class="lab-hero-description">Compare deterministic security rules with the locally trained text classifier using fixed, fictional examples. Inputs are inspected as text and never executed.</p>
+      <nav class="lab-quick-links" aria-label="Test Lab shortcuts">
+        <a class="lab-shortcut lab-shortcut-primary" href="{{ url_for('dashboard') }}"><span aria-hidden="true">⌂</span> Dashboard <span class="lab-shortcut-arrow" aria-hidden="true">↗</span></a>
+        <a class="lab-shortcut" href="{{ url_for('search') }}"><span aria-hidden="true">⌕</span> Security Search <span class="lab-shortcut-arrow" aria-hidden="true">↗</span></a>
+      </nav>
+    </div>
+    <aside class="lab-local-card" aria-label="Local test environment">
+      <div class="lab-local-heading"><span class="lab-live-dot"></span> LOCAL ENVIRONMENT</div>
+      <strong>Contained by design</strong>
+      <p>Only bundled examples are used here. No external hosts are contacted and no submitted sample is executed.</p>
+      <div class="lab-local-meta"><span>3 fixed samples</span><span>Text only</span></div>
+    </aside>
+  </header>
+
+  <section class="lab-workspace" aria-label="Classify a bundled sample">
+    <article class="lab-panel lab-classifier-panel">
+      <div class="lab-panel-heading">
+        <div><p class="lab-kicker">MODEL-BASED CLASSIFICATION</p><h2 id="classifier-heading">Classify a sample</h2></div>
+        <span class="lab-model-badge {{ 'is-ready' if model_status.available else 'is-offline' }}">
+          <span class="lab-model-dot"></span>{{ "MODEL READY" if model_status.available else "MODEL UNAVAILABLE" }}
+        </span>
+      </div>
+      <p class="lab-panel-copy">Select one of the allowlisted synthetic examples. The form submits its existing sample ID only; model output is informational and does not block requests.</p>
+      {% if not model_status.available %}
+      <div class="lab-model-note" role="status">
+        <span class="lab-note-icon" aria-hidden="true">i</span>
+        <span><strong>Classifier unavailable.</strong> {{ model_status.message }} Run <code>python -m security.ml_classifier train</code> after installing requirements.</span>
+      </div>
+      {% endif %}
+      {% if active_organization.role != 'viewer' %}
+      <form class="lab-classifier-form" method="post" action="{{ url_for('test_lab') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label for="sample_id">Bundled synthetic example</label>
+        <div class="lab-form-row">
+          <select id="sample_id" name="sample_id" required>
+            {% for sample in demo_samples %}
+            <option value="{{ sample.sample_id }}" {% if selected_sample and selected_sample.sample_id == sample.sample_id %}selected{% endif %}>{{ sample.label|replace('_', ' ')|title }} — {{ sample.text }}</option>
+            {% endfor %}
+          </select>
+          <button class="button button-primary lab-submit-button" type="submit">Classify locally <span aria-hidden="true">→</span></button>
+        </div>
+        <p class="lab-form-note"><span aria-hidden="true">◇</span> Fixed sample IDs only <span>·</span> No arbitrary text input</p>
+      </form>
+      {% else %}
+      <p class="workspace-readonly-note">Viewer access is read-only. You can review these comparisons but cannot run a classification.</p>
+      {% endif %}
+    </article>
+
+    {% if selected_sample %}
+    <article class="lab-panel lab-selected-result" aria-live="polite" aria-labelledby="selected-result-heading">
+      <div class="lab-panel-heading">
+        <div><p class="lab-kicker">SELECTED SAMPLE RESULT</p><h2 id="selected-result-heading">Two independent signals</h2></div>
+        <span class="lab-result-count">01 / 01</span>
+      </div>
+      <div class="lab-selected-sample"><span>INPUT SAMPLE</span><code>{{ selected_sample.text }}</code></div>
+      <div class="lab-result-columns">
+        <section class="lab-result-lane lab-ml-lane" aria-labelledby="selected-ml-heading">
+          <div class="lab-lane-heading"><span class="lab-lane-index">01</span><h3 id="selected-ml-heading">Local ML model</h3><span class="lab-info-tag">INFORMATIONAL</span></div>
+          {% if prediction.available %}
+          <p class="lab-result-caption">Predicted category</p>
+          <strong class="lab-prediction-value">{{ prediction.predicted_class|replace('_', ' ')|title }}</strong>
+          <div class="lab-detail-probabilities">
+            {% for label, probability in prediction.probabilities.items() %}
+            <div class="lab-detail-probability"><span>{{ label|replace('_', ' ')|title }}</span><progress value="{{ probability }}" max="1" aria-label="{{ label }} model probability"></progress><strong>{{ "%.1f"|format(probability * 100) }}%</strong></div>
+            {% endfor %}
+          </div>
+          <p class="lab-result-footnote">These model probabilities are not calibrated security confidence and do not determine blocking.</p>
+          {% else %}
+          <strong class="lab-unavailable-value">Unavailable</strong>
+          <p class="lab-result-footnote">{{ prediction.reason }}</p>
+          {% endif %}
+        </section>
+        <section class="lab-result-lane lab-rule-lane" aria-labelledby="selected-rule-heading">
+          <div class="lab-lane-heading"><span class="lab-lane-index">02</span><h3 id="selected-rule-heading">Rule-based detector</h3><span class="lab-enforcement-tag">ENFORCEMENT</span></div>
+          {% if rule_finding %}
+          <span class="lab-risk-indicator risk-high"><i></i>{{ rule_finding[1] }} risk · signature match</span>
+          <p class="lab-rule-explanation">{{ rule_finding[2] }}</p>
+          {% else %}
+          <span class="lab-risk-indicator risk-neutral"><i></i>No signature match</span>
+          <p class="lab-rule-explanation">No current SQLi/XSS rule matched this sample. A no-match result is not a guarantee that arbitrary input is safe.</p>
+          {% endif %}
+        </section>
+      </div>
+    </article>
+    {% else %}
+    <aside class="lab-panel lab-model-status-card" aria-label="Local model status">
+      <div class="lab-status-orbit" aria-hidden="true"><span></span><i></i></div>
+      <div>
+        <p class="lab-kicker">LOCAL CLASSIFIER STATUS</p>
+        <h2>{{ model_status.name }}</h2>
+        <p>{{ model_status.message }}</p>
+        <span class="lab-status-footnote">Predictions are separate from request enforcement.</span>
+      </div>
+    </aside>
+    {% endif %}
+  </section>
+
+  <section class="lab-examples" aria-labelledby="comparison-heading">
+    <div class="lab-section-heading">
+      <div><p class="lab-kicker">FIXED SYNTHETIC EXAMPLES</p><h2 id="comparison-heading">Rule versus ML comparison</h2><p>Review the actual result from each system for the same bundled sample.</p></div>
+      <span class="lab-sample-count">{{ comparison_rows|length }} <small>allowlisted samples</small></span>
+    </div>
+    <div class="lab-case-list">
+      {% for comparison in comparison_rows %}
+      <article class="lab-case-card">
+        <div class="lab-case-sample">
+          <div class="lab-case-index">0{{ loop.index }}</div>
+          <p class="lab-case-type">
+            {% if comparison.sample.label == 'sqli_like' %}SQL INJECTION EXAMPLE
+            {% elif comparison.sample.label == 'xss_like' %}XSS EXAMPLE
+            {% else %}BENIGN BASELINE{% endif %}
+          </p>
+          <h3>{{ comparison.sample.label|replace('_', ' ')|title }}</h3>
+          <code class="lab-sample-code">{{ comparison.sample.text }}</code>
+        </div>
+        <section class="lab-case-result lab-case-rule" aria-label="Rule-based detector result">
+          <div class="lab-case-result-heading"><span class="lab-result-marker marker-rule">R</span><span>RULE-BASED DETECTOR</span><span class="lab-enforcement-tag">ENFORCEMENT</span></div>
+          {% if comparison.rule_finding %}
+          <span class="lab-risk-indicator risk-high"><i></i>{{ comparison.rule_finding[1] }} risk · match</span>
+          <p>{{ comparison.rule_finding[2] }}</p>
+          {% else %}
+          <span class="lab-risk-indicator risk-neutral"><i></i>No signature match</span>
+          <p>No current SQLi/XSS rule matched this sample.</p>
+          {% endif %}
+        </section>
+        <section class="lab-case-result lab-case-model" aria-label="Local ML model result">
+          <div class="lab-case-result-heading"><span class="lab-result-marker marker-model">M</span><span>LOCAL ML MODEL</span><span class="lab-info-tag">INFORMATIONAL</span></div>
+          {% if comparison.prediction.available %}
+          <strong class="model-prediction">{{ comparison.prediction.predicted_class|replace('_', ' ')|title }}</strong>
+          <div class="comparison-probabilities">
+            {% for label, probability in comparison.prediction.probabilities.items() %}
+            <div class="lab-case-probability"><span>{{ label|replace('_', ' ')|title }}</span><progress value="{{ probability }}" max="1" aria-label="{{ label }} model probability"></progress><strong>{{ "%.1f"|format(probability * 100) }}%</strong></div>
+            {% endfor %}
+          </div>
+          {% else %}
+          <strong class="model-unavailable">Unavailable</strong>
+          <p>{{ comparison.prediction.reason or model_status.message }}</p>
+          {% endif %}
+        </section>
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="lab-method-grid" aria-label="How to interpret these results">
+    <article class="lab-method-card">
+      <span class="lab-method-index">01 / RULES</span>
+      <h3>Deterministic controls</h3>
+      <p>SQL injection and XSS signatures are the request controls. A matching rule can reject simulated input before route processing.</p>
+    </article>
+    <article class="lab-method-card">
+      <span class="lab-method-index">02 / MODEL</span>
+      <h3>Informational predictions</h3>
+      <p>The local classifier labels only these fixed examples. It does not authorize, reject, or block requests.</p>
+    </article>
+    <article class="lab-method-card">
+      <span class="lab-method-index">03 / DATA</span>
+      <h3>Teaching dataset</h3>
+      <p>The model uses a small synthetic dataset. Its outputs are not evidence of production detection accuracy.</p>
+    </article>
+  </section>
+</div>
+{% endblock %}

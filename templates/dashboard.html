@@ -1,0 +1,250 @@
+{% extends "base.html" %}
+{% block title %}Security command center · AI CyberShield{% endblock %}
+{% block head_extra %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='homepage/homepage.css') }}">
+{% endblock %}
+{% block content %}
+{% set risk_total = risk_counts.low + risk_counts.medium + risk_counts.high %}
+{% set high_share = (risk_counts.high * 100 / risk_total) if risk_total else 0 %}
+{% set medium_share = (risk_counts.medium * 100 / risk_total) if risk_total else 0 %}
+{% set low_share = (risk_counts.low * 100 / risk_total) if risk_total else 0 %}
+<div class="dashboard-app">
+  <aside class="command-sidebar" aria-label="Dashboard navigation">
+    <a class="command-brand" href="{{ url_for('dashboard') }}">
+      <span class="command-brand-mark">CS</span>
+      <span>AI <strong>CyberShield</strong><small>SECURITY OPERATIONS</small></span>
+    </a>
+    <p class="sidebar-label">WORKSPACE</p>
+    <div class="sidebar-active-workspace">
+      <span>ACTIVE ORGANIZATION</span>
+      <strong>{{ active_organization.organization_name }}</strong>
+      <small>{{ active_organization.role|title }} · {{ active_organization.audience|replace('_', ' ')|title }}</small>
+      <a href="{{ url_for('organizations') }}">Switch or manage <span aria-hidden="true">→</span></a>
+    </div>
+    <nav class="command-nav" aria-label="Main navigation">
+      <a class="command-nav-link is-current" href="{{ url_for('dashboard') }}" aria-current="page">
+        <span class="nav-glyph glyph-dashboard" aria-hidden="true">▦</span><span>Dashboard</span><span class="nav-current-mark" aria-hidden="true"></span>
+      </a>
+      <a class="command-nav-link" href="{{ url_for('findings') }}">
+        <span class="nav-glyph glyph-lab" aria-hidden="true">◇</span><span>Findings</span>
+      </a>
+      <a class="command-nav-link" href="{{ url_for('search') }}">
+        <span class="nav-glyph glyph-search" aria-hidden="true">⌕</span><span>Security Search</span>
+      </a>
+      <a class="command-nav-link" href="{{ url_for('test_lab') }}">
+        <span class="nav-glyph glyph-lab" aria-hidden="true">◈</span><span>Test Lab</span>
+      </a>
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="sidebar-local-status"><span class="status-dot"></span><span><strong>Local defense lab</strong><small>Telemetry stays on this app</small></span></div>
+      <div class="sidebar-account">
+        <span class="account-avatar">{{ session.get('username', 'U')[:1]|upper }}</span>
+        <span class="account-details"><strong>{{ session.get('username') }}</strong><small>Demo account</small></span>
+      </div>
+      <form class="sidebar-logout" action="{{ url_for('logout') }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit"><span aria-hidden="true">↪</span> Sign out</button>
+      </form>
+    </div>
+  </aside>
+
+  <div class="dashboard-main">
+    <header class="command-header">
+      <div>
+        <p class="command-kicker">SECURITY OPERATIONS <span>/</span> LOCAL ENVIRONMENT</p>
+        <h1>Welcome back, {{ session.get('username') }}</h1>
+        <p class="command-subtitle">A live view of activity handled by this application.</p>
+      </div>
+      <div class="monitoring-status" role="status" aria-live="polite">
+        <span class="monitoring-indicator"><i></i></span>
+        <span><strong>Local monitoring</strong><small id="dashboard-refresh-state">Monitoring data loaded from SQLite.</small></span>
+        <span class="monitoring-divider" aria-hidden="true"></span>
+        <span class="updated-label">LAST UPDATED<strong id="dashboard-refresh-time">Awaiting refresh</strong></span>
+      </div>
+    </header>
+
+    <div id="dashboard-refresh-error" class="flash flash-error dashboard-refresh-error" role="alert" hidden>
+      Unable to refresh monitoring data. The displayed values may be out of date.
+    </div>
+
+    <section class="command-section" aria-labelledby="overview-title">
+      <div class="command-section-heading">
+        <div><p class="section-overline">SECURITY OVERVIEW</p><h2 id="overview-title">Application activity</h2></div>
+        <span class="data-source-label"><i></i> ACTUAL SQLITE DATA</span>
+      </div>
+      <div class="command-metric-grid" aria-label="Request metrics">
+        <article class="command-metric metric-total">
+          <div class="command-metric-top"><span>TOTAL REQUESTS</span><span class="metric-icon" aria-hidden="true">↗</span></div>
+          <strong class="command-metric-value" id="total-requests">{{ totals.total }}</strong>
+          <span class="command-metric-note">Recorded by this application</span>
+        </article>
+        <article class="command-metric metric-suspicious">
+          <div class="command-metric-top"><span>SUSPICIOUS REQUESTS</span><span class="metric-icon" aria-hidden="true">⌁</span></div>
+          <strong class="command-metric-value" id="suspicious-events">{{ totals.suspicious }}</strong>
+          <span class="command-metric-note">Medium- and high-risk events</span>
+        </article>
+        <article class="command-metric metric-rejected">
+          <div class="command-metric-top"><span>REJECTED REQUESTS</span><span class="metric-icon" aria-hidden="true">⊘</span></div>
+          <strong class="command-metric-value" id="blocked-requests">{{ totals.blocked }}</strong>
+          <span class="command-metric-note">Blocked or rejected by controls</span>
+        </article>
+      </div>
+    </section>
+
+    <section class="command-analytics" aria-label="Threat analytics">
+      <article class="command-panel distribution-panel">
+        <div class="command-panel-heading">
+          <div><p class="section-overline">THREAT ANALYTICS</p><h2>Risk distribution</h2></div>
+          <span class="panel-period">ALL RECORDED EVENTS</span>
+        </div>
+        <div class="distribution-content">
+          <div class="risk-donut-wrap">
+            <svg class="risk-donut" viewBox="0 0 100 100" role="img" aria-labelledby="risk-chart-title risk-chart-description">
+              <title id="risk-chart-title">Risk distribution from recorded application events</title>
+              <desc id="risk-chart-description">High {{ risk_counts.high }}, medium {{ risk_counts.medium }}, low {{ risk_counts.low }}.</desc>
+              <g transform="rotate(-90 50 50)">
+                <circle class="risk-donut-track" cx="50" cy="50" r="38" pathLength="100"></circle>
+                <circle class="risk-donut-segment risk-high" id="risk-donut-high" cx="50" cy="50" r="38" pathLength="100" stroke-dasharray="{{ high_share }} {{ 100 - high_share }}" stroke-dashoffset="0"></circle>
+                <circle class="risk-donut-segment risk-medium" id="risk-donut-medium" cx="50" cy="50" r="38" pathLength="100" stroke-dasharray="{{ medium_share }} {{ 100 - medium_share }}" stroke-dashoffset="{{ -high_share }}"></circle>
+                <circle class="risk-donut-segment risk-low" id="risk-donut-low" cx="50" cy="50" r="38" pathLength="100" stroke-dasharray="{{ low_share }} {{ 100 - low_share }}" stroke-dashoffset="{{ -(high_share + medium_share) }}"></circle>
+              </g>
+            </svg>
+            <div class="risk-donut-center"><strong id="risk-total">{{ risk_total }}</strong><span>EVENTS</span></div>
+          </div>
+          <div class="risk-breakdown">
+            {% for level, label in [('high', 'High risk'), ('medium', 'Medium risk'), ('low', 'Low risk')] %}
+            {% set amount = risk_counts[level] %}
+            <div class="risk-breakdown-row">
+              <div class="risk-breakdown-label"><span class="risk-key risk-{{ level }}"></span><span>{{ label }}</span><strong id="risk-count-{{ level }}">{{ amount }}</strong></div>
+              <progress id="risk-bar-{{ level }}" class="risk-progress risk-{{ level }}" value="{{ amount }}" max="{{ risk_total or 1 }}" aria-label="{{ label }} events"></progress>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+        <p class="analytics-footnote">This view reflects logged application events. The current feed does not include historical time buckets.</p>
+      </article>
+
+      <article class="command-panel controls-panel">
+        <div class="command-panel-heading">
+          <div><p class="section-overline">ACTIVE CONTROLS</p><h2>Protection status</h2></div>
+          <span class="controls-state"><i></i> ENABLED</span>
+        </div>
+        <div class="control-status-row">
+          <span class="control-mark control-blue" aria-hidden="true">⌕</span>
+          <span><strong>SQL injection patterns</strong><small>Deterministic request rule</small></span>
+          <i class="control-check" aria-label="Active">✓</i>
+        </div>
+        <div class="control-status-row">
+          <span class="control-mark control-violet" aria-hidden="true">‹›</span>
+          <span><strong>Cross-site scripting</strong><small>Deterministic request rule</small></span>
+          <i class="control-check" aria-label="Active">✓</i>
+        </div>
+        <div class="control-status-row">
+          <span class="control-mark control-cyan" aria-hidden="true">⏱</span>
+          <span><strong>Request rate limit</strong><small>{{ config.RATE_LIMIT }} requests / {{ config.RATE_LIMIT_WINDOW }} sec</small></span>
+          <i class="control-check" aria-label="Active">✓</i>
+        </div>
+        <div class="model-status command-model-status {{ 'model-ready' if model_status.available else 'model-offline' }}">
+          <span class="model-status-dot"></span>
+          <span><strong>Local ML · {{ "READY" if model_status.available else "UNAVAILABLE" }}</strong><small>{{ model_status.message }}</small></span>
+          <a href="{{ url_for('test_lab') }}">Test Lab <span aria-hidden="true">→</span></a>
+        </div>
+        <p class="controls-footnote">The classifier is informational. Deterministic rules remain responsible for request rejection.</p>
+      </article>
+    </section>
+
+    <section class="command-panel activity-panel" data-dashboard-refresh="{{ url_for('dashboard_data') }}" aria-labelledby="activity-title">
+      <div class="command-panel-heading activity-heading">
+        <div><p class="section-overline">AUDIT TRAIL</p><h2 id="activity-title">Recent security activity</h2></div>
+        <span class="activity-count" id="events-count">{{ events|length }} recent</span>
+      </div>
+      <div id="dashboard-events">
+        <div class="table-wrap activity-table-wrap">
+          <table class="activity-table">
+            <thead><tr><th>EVENT TYPE</th><th>TIMESTAMP (UTC)</th><th>SOURCE</th><th>RISK LEVEL</th><th>DESCRIPTION</th><th>ACTION</th><th>FINDING STATUS</th></tr></thead>
+            <tbody id="recent-events">
+            {% for event in events %}
+              <tr>
+                <td class="event-name">{{ event.event_type|replace('_', ' ')|title }}</td>
+                <td class="event-time">{{ event.occurred_at }}</td>
+                <td>{{ source_labels.get(event.source, 'Application event') }}</td>
+                <td><span class="badge badge-{{ event.risk_level }}">{{ event.risk_level }}</span></td>
+                <td class="event-reason">{{ event.detection_reason }}</td>
+                <td class="action-label action-{{ event.action_taken }}">{{ event.action_taken|title }}</td>
+                <td>{{ event.finding_status|title if event.finding_status else 'No linked finding' }}</td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="empty-state activity-empty" id="events-empty" {% if events %}hidden{% endif %}>
+          <span aria-hidden="true">◇</span><strong>No events recorded yet</strong>
+          <p>Use Security Search or the Test Lab to generate local demonstration activity.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="command-panel developer-findings-preview" aria-labelledby="developer-findings-heading">
+      <div class="command-panel-heading activity-heading">
+        <div><p class="section-overline">DEVELOPER WORKSPACE</p><h2 id="developer-findings-heading">Findings and rule provenance</h2></div>
+        <a class="developer-section-link" href="{{ url_for('findings') }}">Filter findings <span aria-hidden="true">→</span></a>
+      </div>
+      <p class="developer-rule-note">Deterministic request rules · version {{ rule_version }} · findings reference retained local event evidence.</p>
+      {% if findings %}
+      <div class="table-wrap activity-table-wrap">
+        <table class="activity-table developer-finding-table">
+          <thead><tr><th>FINDING</th><th>SEVERITY</th><th>STATUS</th><th>RULE VERSION</th><th>EVIDENCE</th><th>EXPLANATION</th></tr></thead>
+          <tbody>
+          {% for finding in findings[:5] %}
+            <tr>
+              <td><a href="{{ url_for('findings') }}#finding-{{ finding.public_id }}">{{ finding.event_type }}</a></td>
+              <td><span class="badge badge-{{ finding.severity }}">{{ finding.severity }}</span></td>
+              <td>{{ finding.status }}</td>
+              <td>{{ finding.rule_version or 'Not recorded' }}</td>
+              <td>{{ finding.evidence_count }} event{{ '' if finding.evidence_count == 1 else 's' }} · {{ finding.last_observed_at }}</td>
+              <td class="event-reason">{{ finding.detection_explanation }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty-state activity-empty">
+        <span aria-hidden="true">◇</span><strong>No findings in this workspace</strong>
+        <p>Rule matches observed by this application appear here. This is not a scan of external systems.</p>
+      </div>
+      {% endif %}
+    </section>
+
+    <section class="command-panel developer-lab-preview" aria-labelledby="developer-lab-heading">
+      <div class="command-panel-heading">
+        <div><p class="section-overline">CONTROLLED SAMPLES</p><h2 id="developer-lab-heading">Test Lab results</h2></div>
+        <a class="developer-section-link" href="{{ url_for('test_lab') }}">Open Test Lab <span aria-hidden="true">→</span></a>
+      </div>
+      <p class="developer-rule-note">Bundled synthetic samples only. Model predictions are advisory and are not calibrated accuracy measurements.</p>
+      <div class="table-wrap activity-table-wrap">
+        <table class="activity-table developer-sample-table">
+          <thead><tr><th>SAMPLE ID</th><th>RULE RESULT</th><th>ADVISORY MODEL RESULT</th></tr></thead>
+          <tbody>
+          {% for row in test_lab_comparisons %}
+            <tr>
+              <td>{{ row.sample.sample_id }}</td>
+              <td>{{ row.rule_finding[0]|replace('_', ' ')|title if row.rule_finding else 'No signature match' }}</td>
+              <td>{{ row.prediction.predicted_class|replace('_', ' ')|title if row.prediction.available else 'Model unavailable' }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="quick-actions" aria-labelledby="quick-actions-title">
+      <div><p class="section-overline">QUICK ACTIONS</p><h2 id="quick-actions-title">Continue exploring</h2></div>
+      <a class="quick-action-card" href="{{ url_for('search') }}"><span class="quick-action-icon" aria-hidden="true">⌕</span><span><strong>Security Search</strong><small>Try the protected demo search</small></span><span class="quick-action-arrow" aria-hidden="true">↗</span></a>
+      <a class="quick-action-card" href="{{ url_for('test_lab') }}"><span class="quick-action-icon quick-action-violet" aria-hidden="true">◈</span><span><strong>Open Test Lab</strong><small>Compare rules and local ML</small></span><span class="quick-action-arrow" aria-hidden="true">↗</span></a>
+    </section>
+
+    <p class="dashboard-disclaimer">Local application telemetry only · Synthetic ML predictions are informational and do not determine security decisions.</p>
+  </div>
+</div>
+{% endblock %}

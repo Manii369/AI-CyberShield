@@ -1,0 +1,265 @@
+{% extends "base.html" %}
+{% block title %}Workspaces · AI CyberShield{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div>
+    <div class="eyebrow">ACCOUNT ACCESS <span>/</span> ORGANIZATIONS</div>
+    <h1>Workspaces</h1>
+    <p>Manage organization membership and your audience view. Roles control access; audience is a separate preference.</p>
+  </div>
+</section>
+
+{% if new_api_token %}
+<section class="card api-token-once" aria-labelledby="api-token-heading">
+  <div class="card-kicker">COPY NOW · SHOWN ONCE</div>
+  <h2 id="api-token-heading">New application connection</h2>
+  <p>Save this credential in your application’s secret manager or environment. The full token will not be stored or shown again.</p>
+  <code>{{ new_api_token }}</code>
+  {% if new_integration_id %}
+  <a class="button button-outline" href="{{ url_for('integration_setup', organization_id=new_organization_id, public_id=new_integration_id) }}">Continue setup</a>
+  {% endif %}
+</section>
+{% endif %}
+
+<div class="workspace-page-grid">
+  <section class="card workspace-list-card" aria-labelledby="workspace-list-heading">
+    <div class="section-heading">
+      <div><div class="card-kicker">YOUR ORGANIZATIONS</div><h2 id="workspace-list-heading">Workspace access</h2></div>
+      <span class="event-count">{{ organizations|length }} memberships</span>
+    </div>
+    {% for membership in organizations %}
+    {% set members = organization_members.get(membership.organization_id, []) %}
+    <article class="workspace-membership-card">
+      <div class="workspace-membership-heading">
+        <div>
+          <div class="workspace-status-line">
+            {% if active_organization and active_organization.organization_id == membership.organization_id %}
+            <span class="workspace-active-badge"><i></i> ACTIVE</span>
+            {% endif %}
+            <span class="workspace-role-badge role-{{ membership.role }}">{{ membership.role|title }}</span>
+          </div>
+          <h3>{{ membership.organization_name }}</h3>
+          <p>Joined {{ membership.created_at }}</p>
+        </div>
+        {% if not active_organization or active_organization.organization_id != membership.organization_id %}
+        <form method="post" action="{{ url_for('switch_organization') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="organization_id" value="{{ membership.organization_id }}">
+          <button class="button button-outline" type="submit">Switch workspace</button>
+        </form>
+        {% endif %}
+      </div>
+
+      <form class="workspace-audience-form" method="post" action="{{ url_for('update_audience', organization_id=membership.organization_id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label for="audience-{{ membership.organization_id }}">Audience view</label>
+        <select id="audience-{{ membership.organization_id }}" name="audience">
+          <option value="small_business" {% if membership.audience == 'small_business' %}selected{% endif %}>Small Business</option>
+          <option value="developer" {% if membership.audience == 'developer' %}selected{% endif %}>Developer</option>
+        </select>
+        <button class="button button-quiet" type="submit">Save view</button>
+      </form>
+
+      {% if membership.role in ['owner', 'admin'] %}
+      <details class="workspace-member-details">
+        <summary>Members <span>{{ members|length }}</span></summary>
+        <ul class="workspace-member-list">
+          {% for member in members %}
+          <li>
+            <strong>{{ member.username }}</strong>
+            <span>{{ member.role|title }} · {{ member.audience|replace('_', ' ')|title }}</span>
+            {% if member.role in ['admin', 'member', 'viewer'] %}
+            <form method="post" action="{{ url_for('change_workspace_member_role', organization_id=membership.organization_id, user_id=member.user_id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <select name="role" aria-label="Role for {{ member.username }}">
+                {% if membership.role == 'owner' %}<option value="admin" {% if member.role == 'admin' %}selected{% endif %}>Admin</option>{% endif %}
+                <option value="member" {% if member.role == 'member' %}selected{% endif %}>Member</option>
+                <option value="viewer" {% if member.role == 'viewer' %}selected{% endif %}>Viewer</option>
+              </select>
+              <button class="button button-quiet" type="submit">Update role</button>
+            </form>
+            <form method="post" action="{{ url_for('remove_workspace_member', organization_id=membership.organization_id, user_id=member.user_id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="button button-quiet" type="submit">Remove</button>
+            </form>
+            {% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+        <form class="workspace-add-member-form" method="post" action="{{ url_for('add_member', organization_id=membership.organization_id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <label for="member-username-{{ membership.organization_id }}">Add an existing account by username</label>
+          <div>
+            <input id="member-username-{{ membership.organization_id }}" name="username" maxlength="80" required autocomplete="off">
+            <select name="role" aria-label="New member role">
+              {% if membership.role == 'owner' %}<option value="admin">Admin</option>{% endif %}
+              <option value="member">Member</option>
+              <option value="viewer">Viewer</option>
+            </select>
+            <button class="button button-primary" type="submit">Add member</button>
+          </div>
+        </form>
+        <form class="workspace-add-member-form" method="post" action="{{ url_for('invite_workspace_member', organization_id=membership.organization_id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <label for="member-email-{{ membership.organization_id }}">Invite a new account by email</label>
+          <div>
+            <input id="member-email-{{ membership.organization_id }}" name="email" type="email" maxlength="254" required autocomplete="email">
+            <select name="role" aria-label="Invitation role">
+              {% if membership.role == 'owner' %}<option value="admin">Admin</option>{% endif %}
+              <option value="member">Member</option>
+              <option value="viewer">Viewer</option>
+            </select>
+            <button class="button button-primary" type="submit">Send invitation</button>
+          </div>
+        </form>
+        {% if organization_invitations.get(membership.organization_id) %}
+        <h4>Recent invitations</h4>
+        <ul class="workspace-member-list">
+          {% for invitation in organization_invitations[membership.organization_id] %}
+          <li>
+            <strong>{{ invitation.email }}</strong>
+            <span>{{ invitation.role|title }} · {{ invitation.status|title }} · expires {{ invitation.expires_at }}</span>
+            {% if invitation.status == 'pending' %}
+            <form method="post" action="{{ url_for('revoke_workspace_member_invitation', organization_id=membership.organization_id, invitation_id=invitation.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="button button-quiet" type="submit">Revoke invitation</button>
+            </form>
+            {% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+        <details class="workspace-member-details">
+          <summary>Recent workspace activity <span>{{ organization_audit.get(membership.organization_id, [])|length }}</span></summary>
+          <ul class="workspace-member-list">
+            {% for entry in organization_audit.get(membership.organization_id, []) %}
+            <li>
+              <strong>{{ entry.action|replace('_', ' ')|title }}</strong>
+              <span>{{ entry.actor_username or 'System' }}{% if entry.subject_username %} → {{ entry.subject_username }}{% endif %} · {{ entry.created_at }}</span>
+            </li>
+            {% else %}
+            <li>No sensitive workspace changes recorded.</li>
+            {% endfor %}
+          </ul>
+        </details>
+      </details>
+      {% endif %}
+
+      {% set workspace_integrations = integrations.get(membership.organization_id, []) %}
+      <details class="workspace-member-details integration-list-details" open>
+        <summary>
+          {% if membership.audience == 'developer' %}Connected integrations{% else %}Connected applications{% endif %}
+          <span>{{ workspace_integrations|length }}</span>
+        </summary>
+        <ul class="integration-list">
+          {% for integration in workspace_integrations %}
+          <li class="integration-row">
+            <div class="integration-row-heading">
+              <strong>{{ integration.name }}</strong>
+              <span class="integration-status status-{{ integration.status }}">
+                {% if membership.audience == 'small_business' %}
+                  {% if integration.status == 'connected' %}Connected
+                  {% elif integration.status == 'pending' %}Waiting for first report
+                  {% elif integration.status == 'revoked' %}Disconnected
+                  {% elif integration.status == 'expired' %}Needs reconnecting
+                  {% else %}Needs attention{% endif %}
+                {% else %}
+                  {{ integration.status|replace('_', ' ')|title }}
+                {% endif %}
+              </span>
+            </div>
+            {% if membership.audience == 'developer' %}
+            <span class="integration-type">{{ integration_type_labels[integration.integration_type] }}</span>
+            {% endif %}
+            <span>Created {{ integration.created_at }}</span>
+            <span>
+              {% if integration.last_event_received_at %}
+                Last event received {{ integration.last_event_received_at }}
+              {% elif membership.audience == 'developer' %}
+                No events received yet
+              {% else %}
+                No reports received yet
+              {% endif %}
+            </span>
+            <div class="integration-row-actions">
+              <a class="button button-quiet" href="{{ url_for('integration_setup', organization_id=membership.organization_id, public_id=integration.public_id) }}">
+                {% if membership.audience == 'developer' %}View setup &amp; history{% else %}View connection{% endif %}
+              </a>
+              {% if membership.role in ['owner', 'admin'] and integration.status != 'revoked' %}
+              <form method="post" action="{{ url_for('revoke_integration', organization_id=membership.organization_id, public_id=integration.public_id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button class="button button-quiet" type="submit">
+                  {% if membership.audience == 'developer' %}Revoke credential{% else %}Disconnect{% endif %}
+                </button>
+              </form>
+              {% endif %}
+            </div>
+          </li>
+          {% else %}
+          <li class="integration-empty">
+            {% if membership.audience == 'developer' %}No integrations connected yet.{% else %}No applications connected yet.{% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+        {% if membership.role in ['owner', 'admin'] %}
+        <form class="workspace-add-member-form integration-create-form" method="post" action="{{ url_for('create_workspace_api_credential', organization_id=membership.organization_id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <label for="credential-name-{{ membership.organization_id }}">
+            {% if membership.audience == 'developer' %}Set up a supported integration{% else %}Connect an application{% endif %}
+          </label>
+          <div>
+            <input id="credential-name-{{ membership.organization_id }}" name="name" maxlength="80" required placeholder="Application name">
+            {% if membership.audience == 'developer' %}
+            <select name="integration_type" aria-label="Integration type">
+              {% for integration_type, integration_label in integration_types %}
+              <option value="{{ integration_type }}">{{ integration_label }}</option>
+              {% endfor %}
+            </select>
+            {% else %}
+            <input type="hidden" name="integration_type" value="python_sdk">
+            {% endif %}
+            <select name="expires_in_days" aria-label="Connection expiry">
+              <option value="30">30 days</option>
+              <option value="90" selected>90 days</option>
+              <option value="365">365 days</option>
+            </select>
+            <button class="button button-primary" type="submit">
+              {% if membership.audience == 'developer' %}Create integration{% else %}Create connection{% endif %}
+            </button>
+          </div>
+          {% if membership.audience == 'developer' %}
+          <span class="workspace-privacy-note">Only Owners and Admins can create or revoke credentials. The credential can send event summaries to this workspace and is displayed once.</span>
+          {% else %}
+          <span class="workspace-privacy-note">Only workspace Owners and Admins can connect or disconnect an application. You’ll save a one-time setup key for your application.</span>
+          {% endif %}
+        </form>
+        {% else %}
+        <p class="workspace-readonly-note">
+          {% if membership.audience == 'developer' %}Only workspace Owners and Admins can create or revoke integration credentials.{% else %}Ask a workspace Owner or Admin to connect or disconnect an application.{% endif %}
+        </p>
+        {% endif %}
+      </details>
+    </article>
+    {% endfor %}
+    <p class="workspace-privacy-note">Membership and audience preference are stored separately. Only workspace Owners and Admins can add existing accounts, invite users, or change membership.</p>
+  </section>
+
+  <section class="card workspace-create-card" aria-labelledby="workspace-create-heading">
+    <div class="card-kicker">NEW ORGANIZATION</div>
+    <h2 id="workspace-create-heading">Create a workspace</h2>
+    <p>Create a separate organization for another team or project. You will be its owner and can add existing accounts from this local installation.</p>
+    <form method="post" action="{{ url_for('organizations') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label for="workspace-name">Workspace name</label>
+      <input id="workspace-name" name="name" maxlength="80" required>
+      <label for="workspace-audience">Starting audience view</label>
+      <select id="workspace-audience" name="audience" required>
+        <option value="small_business">Small Business</option>
+        <option value="developer">Developer</option>
+      </select>
+      <button class="button button-primary" type="submit">Create workspace</button>
+    </form>
+    <div class="workspace-limitation-note"><strong>Workspace access</strong><span>You become its Owner. Invite teammates by email or add an account that already exists.</span></div>
+  </section>
+</div>
+{% endblock %}

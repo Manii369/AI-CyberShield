@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}AI CyberShield{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% block head_extra %}{% endblock %}
+  <script src="{{ url_for('static', filename='js/dashboard.js') }}" defer></script>
+</head>
+<body{% if request.endpoint == 'index' %} class="marketing-page"{% elif request.endpoint == 'dashboard' %} class="dashboard-page"{% elif request.endpoint == 'test_lab' %} class="test-lab-page"{% endif %}>
+  {% if request.endpoint != 'dashboard' or (active_organization and active_organization.audience == 'small_business') %}
+  <header class="topbar{% if request.endpoint == 'index' %} marketing-topbar{% elif request.endpoint == 'test_lab' %} test-lab-topbar{% endif %}">
+    <a class="brand" href="{{ url_for('index') }}">
+      <span class="brand-mark">CS</span>
+      <span>AI <strong>CyberShield</strong><small>LOCAL WEB DEFENSE LAB</small></span>
+    </a>
+    {% if session.get('username') %}
+    <nav class="topnav" aria-label="Main navigation">
+      <a href="{{ url_for('dashboard') }}">Dashboard</a>
+      <a href="{{ url_for('findings') }}">Findings</a>
+      <a href="{{ url_for('search') }}">Demo website</a>
+      <a href="{{ url_for('test_lab') }}">Test lab</a>
+      <a href="{{ url_for('organizations') }}">Workspaces</a>
+    </nav>
+    <div class="user-menu">
+      {% if active_organization %}
+      <a class="active-workspace-link" href="{{ url_for('organizations') }}" aria-label="Active workspace: {{ active_organization.organization_name }}">
+        <small>WORKSPACE</small><strong>{{ active_organization.organization_name }}</strong>
+      </a>
+      {% endif %}
+      <span class="user-name">{{ session.get('username') }}</span>
+      <form action="{{ url_for('logout') }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="button button-quiet" type="submit">Sign out</button>
+      </form>
+    </div>
+    {% elif request.endpoint == 'index' %}
+    <nav class="public-nav" aria-label="Main navigation">
+      <a href="#capabilities">Platform</a>
+      <a href="#audiences">Who it's for</a>
+      <a href="#test-lab-preview">Test Lab</a>
+    </nav>
+    <a class="button button-quiet public-sign-in" href="{{ url_for('login') }}">Sign in</a>
+    {% endif %}
+  </header>
+  {% endif %}
+  <main class="page-shell{% if request.endpoint == 'index' %} marketing-shell{% elif request.endpoint == 'dashboard' %} dashboard-shell{% elif request.endpoint == 'test_lab' %} test-lab-shell{% endif %}">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-list">
+        {% for category, message in messages %}
+          <div class="flash flash-{{ category }}" role="status">{{ message }}</div>
+        {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+  {% if request.endpoint != 'dashboard' %}
+  {% if request.endpoint == 'index' %}
+  <footer class="site-footer marketing-footer">
+    <a class="footer-brand" href="{{ url_for('index') }}">AI <strong>CyberShield</strong></a>
+    <span>Local defensive demonstration</span>
+    <a href="{{ url_for('login') }}">Enter the lab</a>
+  </footer>
+  {% else %}
+  <footer class="site-footer{% if request.endpoint == 'test_lab' %} test-lab-footer{% endif %}">AI CyberShield <span>·</span> Defensive localhost demonstration <span>·</span> Rule-based enforcement + local ML classification</footer>
+  {% endif %}
+  {% endif %}
+  {% block page_scripts %}{% endblock %}
+</body>
+</html>

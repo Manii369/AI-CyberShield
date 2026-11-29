@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Demo website · AI CyberShield{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div><div class="eyebrow">CONTAINED APPLICATION <span>/</span> DEMO SITE</div><h1>Fictional knowledge base</h1><p class="muted">Try ordinary searches against seeded local data. Queries use parameterized SQL.</p></div>
+  <div class="protection-pill"><span class="status-dot"></span><span><strong>Protected route</strong><small>Input rules active</small></span></div>
+</section>
+<section class="card search-card">
+  <div class="card-kicker">SEARCH DEMO CONTENT</div>
+  <h2>What would you like to find?</h2>
+  {% if active_organization.role != 'viewer' %}
+  <form method="post" action="{{ url_for('search') }}" class="search-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label class="sr-only" for="query">Search query</label>
+    <input id="query" name="query" value="{{ query }}" maxlength="100" placeholder="Try “security” or “response”">
+    <button class="button button-primary" type="submit">Search <span>⌕</span></button>
+  </form>
+  {% else %}
+  <p class="workspace-readonly-note">Viewer access is read-only. Search submissions are disabled.</p>
+  {% endif %}
+  {% if query %}
+    <div class="results-heading">Results for <strong>{{ query }}</strong> <span>{{ results|length }} found</span></div>
+    {% for result in results %}
+      <article class="result-card"><div class="result-icon">▤</div><div><h3>{{ result.title }}</h3><p>{{ result.content }}</p></div></article>
+    {% else %}
+      <p class="muted result-empty">No matching demo records found.</p>
+    {% endfor %}
+  {% else %}
+    <div class="search-tip"><span>i</span><span>Results are fictional and stored only in your local SQLite database.</span></div>
+  {% endif %}
+</section>
+{% endblock %}

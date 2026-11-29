@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}{{ integration.name }} · Integration · AI CyberShield{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div>
+    <div class="eyebrow">WORKSPACE <span>/</span> {% if membership.audience == 'developer' %}INTEGRATION{% else %}APPLICATION{% endif %}</div>
+    <h1>{{ integration.name }}</h1>
+    <p>
+      {% if membership.audience == 'developer' %}
+      Send safe, customer-reported event summaries from your application to this workspace.
+      {% else %}
+      This connection lets your application share event summaries with your workspace.
+      {% endif %}
+    </p>
+  </div>
+  <a class="button button-outline" href="{{ url_for('organizations') }}">Back to workspaces</a>
+</section>
+
+{% if membership.audience == 'small_business' %}
+<section class="card integration-business-summary" aria-labelledby="connection-summary-heading">
+  <div class="card-kicker">APPLICATION CONNECTION</div>
+  <h2 id="connection-summary-heading">
+    {% if integration.status == 'connected' %}Connected
+    {% elif integration.status == 'pending' %}Waiting for the first report
+    {% elif integration.status == 'revoked' %}Disconnected
+    {% elif integration.status == 'expired' %}Needs reconnecting
+    {% else %}Needs attention{% endif %}
+  </h2>
+  <p>Connection created {{ integration.created_at }}.</p>
+  <p>
+    {% if integration.last_event_received_at %}
+    Last event received {{ integration.last_event_received_at }}.
+    {% else %}
+    No event reports have arrived yet.
+    {% endif %}
+  </p>
+  {% if events and events[0].is_test %}
+  <p class="integration-verification-success" role="status">Connection verified: a test report was received at {{ events[0].received_at }}.</p>
+  {% endif %}
+  <p class="integration-customer-reported-note">
+    These summaries are reported by your application. They are not a live check or protection service.
+  </p>
+</section>
+{% else %}
+<section class="integration-developer-grid">
+  <article class="card integration-status-card" aria-labelledby="integration-status-heading">
+    <div class="card-kicker">CONNECTION STATUS</div>
+    <h2 id="integration-status-heading"><span class="integration-status status-{{ integration.status }}">{{ integration.status|replace('_', ' ')|title }}</span></h2>
+    <dl class="integration-facts">
+      <div><dt>Integration type</dt><dd>{{ integration_type_label }}</dd></div>
+      <div><dt>Created</dt><dd>{{ integration.created_at }}</dd></div>
+      <div><dt>Last successfully received event</dt><dd>{{ integration.last_event_received_at or 'None received yet' }}</dd></div>
+      <div><dt>Credential expires</dt><dd>{{ integration.expires_at }}</dd></div>
+    </dl>
+    {% if events and events[0].is_test %}
+    <p class="integration-verification-success" role="status">Verification successful: a test event was received at {{ events[0].received_at }}.</p>
+    {% elif integration.status == 'pending' %}
+    <p class="workspace-readonly-note">Send the test event below from your application to verify this integration.</p>
+    {% endif %}
+  </article>
+  <article class="card integration-setup-card">
+    <div class="card-kicker">GUIDED SETUP</div>
+    <h2>Connect your {{ integration_type_label }} application</h2>
+    <ol class="integration-steps">
+      <li><strong>Install the client</strong><code>{{ setup_guide.install_command }}</code></li>
+      <li><strong>Configure secrets</strong><span>Set <code>CYBERSHIELD_API_URL</code> and <code>CYBERSHIELD_API_TOKEN</code> in your deployment environment or secret manager. Do not commit the token to source control.</span></li>
+      <li><strong>Keep this server-side</strong><span>{{ setup_guide.security_note }}</span></li>
+      <li><strong>Send a verification event</strong><span>Run this from your server environment through the authenticated ingestion API. The test is clearly labelled and does not create a finding. Follow the complete example at <code>{{ setup_guide.instructions }}</code>.</span></li>
+    </ol>
+    <label class="integration-example-label" for="integration-example">{{ integration_type_label }} example</label>
+    <textarea id="integration-example" class="integration-code-example" readonly rows="29" aria-label="Copyable {{ integration_type_label }} integration setup example">{{ setup_guide.code_example }}</textarea>
+    <p class="workspace-privacy-note">Select the example and copy it into your application.</p>
+    <p class="integration-customer-reported-note">Event summaries are customer-reported and do not provide full WAF or real-time external protection.</p>
+  </article>
+</section>
+{% endif %}
+
+<section class="card integration-history-card" aria-labelledby="integration-history-heading">
+  <div class="section-heading">
+    <div>
+      <div class="card-kicker">{% if membership.audience == 'developer' %}INTEGRATION EVENT HISTORY{% else %}RECENT ACTIVITY{% endif %}</div>
+      <h2 id="integration-history-heading">{% if membership.audience == 'developer' %}Received events{% else %}Application reports{% endif %}</h2>
+    </div>
+    <span class="event-count">{{ events|length }} recent</span>
+  </div>
+  {% if events %}
+  <ul class="integration-event-list">
+    {% for event in events %}
+    <li>
+      <div class="integration-event-heading">
+        {% if membership.audience == 'developer' %}
+        <strong>{{ event.event_type|replace('_', ' ')|title }}</strong>
+        {% else %}
+        <strong>{% if event.is_test %}Connection test{% else %}Application event{% endif %}</strong>
+        {% endif %}
+        {% if event.is_test %}<span class="integration-test-badge">TEST EVENT</span>{% endif %}
+      </div>
+      <time datetime="{{ event.received_at }}">{{ event.received_at }}</time>
+      {% if membership.audience == 'developer' and not event.is_test %}
+      <span>{{ event.risk_level|title }} · {{ event.action_taken|title }}</span>
+      {% endif %}
+      {% if membership.audience == 'developer' and event.request_details %}
+      <span class="integration-event-details">
+        {% if event.request_details.method %}{{ event.request_details.method }}{% endif %}
+        {% if event.request_details.route %} · {{ event.request_details.route }}{% endif %}
+        {% if event.request_details.status %} · status {{ event.request_details.status }}{% endif %}
+      </span>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="integration-history-empty">
+    {% if membership.audience == 'developer' %}No events have been received from this integration yet. Send the verification test event above to check the connection.{% else %}No reports have been received from this application yet.{% endif %}
+  </p>
+  {% endif %}
+</section>
+{% endblock %}

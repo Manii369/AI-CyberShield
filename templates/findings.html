@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Findings · AI CyberShield{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div>
+    <div class="eyebrow">SMALL BUSINESS WORKSPACE <span>/</span> FINDINGS</div>
+    <h1>Items to review</h1>
+    <p class="muted">These findings are based on local deterministic rules and events from this application only.</p>
+  </div>
+</section>
+
+<section class="business-severity-grid business-findings-counts" aria-label="Open findings by severity">
+  {% for level, label in [('high', 'High'), ('medium', 'Medium'), ('low', 'Low')] %}
+  <article class="business-severity-card severity-{{ level }}">
+    <span>{{ label }} severity</span><strong>{{ open_finding_counts[level] }}</strong>
+    <small>Open findings in this workspace</small>
+  </article>
+  {% endfor %}
+</section>
+
+{% if findings %}
+<section class="business-finding-list business-findings-page" aria-label="Workspace findings">
+  {% for finding in findings %}
+  <article class="business-finding-row business-finding-detail" id="finding-{{ finding.public_id }}">
+    <span class="business-finding-mark severity-{{ finding.severity }}" aria-hidden="true"></span>
+    <div class="business-finding-copy">
+      <div class="business-finding-title">
+        <h2>{{ finding.event_type|replace('_', ' ')|title }}</h2>
+        <span class="badge badge-{{ finding.severity }}">{{ finding.severity|title }}</span>
+        <span class="business-status">{{ finding.status|title }}</span>
+      </div>
+      <p>
+        {% if finding.event_type == 'sql_injection_attempt' %}
+        A submitted value looked like an attempt to alter a database query. The local rule rejected it before any query ran.
+        {% elif finding.event_type == 'xss_attempt' %}
+        A submitted value looked like browser script content. The local rule rejected it before display.
+        {% else %}
+        {{ finding.detection_explanation }}
+        {% endif %}
+      </p>
+      <small>{{ finding.evidence_count }} related event{{ '' if finding.evidence_count == 1 else 's' }} · Last seen {{ finding.last_observed_at }}</small>
+      {% if active_organization.role != 'viewer' %}
+      <form method="post" action="{{ url_for('update_finding', public_id=finding.public_id) }}" class="finding-status-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label for="status-{{ loop.index }}">Update status</label>
+        <select id="status-{{ loop.index }}" name="status">
+          <option value="" selected disabled>Choose a status</option>
+          {% if finding.status != 'open' %}<option value="open">Open</option>{% endif %}
+          {% if finding.status != 'acknowledged' %}<option value="acknowledged">Acknowledged</option>{% endif %}
+          {% if finding.status != 'resolved' %}<option value="resolved">Resolved</option>{% endif %}
+        </select>
+        <button class="button button-quiet" type="submit">Save status</button>
+      </form>
+      {% else %}
+      <p class="muted">Read only access · Your Viewer role cannot update finding status.</p>
+      {% endif %}
+    </div>
+  </article>
+  {% endfor %}
+</section>
+{% else %}
+<section class="business-empty-state">
+  <strong>No findings recorded in this workspace</strong>
+  <p>New findings appear when a local deterministic rule matches application input. This is not a guarantee of security.</p>
+  <a href="{{ url_for('test_lab') }}">Explore bundled Test Lab examples <span aria-hidden="true">→</span></a>
+</section>
+{% endif %}
+{% endblock %}

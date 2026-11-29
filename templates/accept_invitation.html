@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Accept workspace invitation · AI CyberShield{% endblock %}
+{% block content %}
+<section class="card auth-card">
+  <div class="card-kicker">WORKSPACE INVITATION</div>
+  <h1>Create your account</h1>
+  <p>Create a username and password to join the workspace. The invitation expires after 48 hours and can only be used once.</p>
+  <form method="post" class="form-stack token-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="token" data-fragment-token>
+    <label for="username">Username</label>
+    <input id="username" name="username" minlength="3" maxlength="32" pattern="[A-Za-z0-9_.-]+" autocomplete="username" required>
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" minlength="12" maxlength="256" autocomplete="new-password" required>
+    <label for="password-confirmation">Confirm password</label>
+    <input id="password-confirmation" name="password_confirmation" type="password" minlength="12" maxlength="256" autocomplete="new-password" required>
+    <p class="muted">Passwords need at least 12 characters and three character types: lowercase, uppercase, numbers, or symbols.</p>
+    <button class="button button-primary" type="submit">Accept invitation</button>
+  </form>
+</section>
+{% endblock %}
+{% block page_scripts %}
+<script src="{{ url_for('static', filename='js/account-token.js') }}" defer></script>
+{% endblock %}

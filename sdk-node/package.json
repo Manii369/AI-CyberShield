@@ -1,0 +1,13 @@
+{
+  "name": "@ai-cybershield/node-sdk",
+  "version": "0.1.0",
+  "description": "Dependency-free Node.js client for AI CyberShield event ingestion",
+  "main": "index.js",
+  "exports": "./index.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}
