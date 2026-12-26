@@ -1,6 +1,6 @@
 # AI CyberShield
 
-A security workbench that runs on your own computer. It checks links, files, websites, servers and software dependencies, shows the evidence behind every verdict, and protects itself while doing so. Built with Flask, SQLite and scikit-learn.
+A security workbench that runs on your own computer, or online behind a sign-in. It checks links, files, websites, servers and software dependencies, shows the evidence behind every verdict, and protects itself while doing so. Built with Flask, SQLite and scikit-learn.
 
 ## Start it
 
@@ -135,17 +135,40 @@ The tests need no internet. They use temporary databases, a local web server and
 | `CYBERSHIELD_SECRET_KEY` | Created in `instance/` | Session signing key |
 | `CYBERSHIELD_DATABASE`, `CYBERSHIELD_MODEL_PATH`, `CYBERSHIELD_INSTANCE_DIR` | In `instance/` | Storage locations |
 
+## Put it online
+
+Netlify cannot run this app, because it hosts static pages and short JavaScript, TypeScript or Go functions, not a Python server. `render.yaml` sets the app up on [Render](https://render.com), which can.
+
+1. Push this folder to GitHub, with `render.yaml` at the top level. Leave out `.env`, `.venv` and `instance`.
+2. In the Render dashboard choose **New > Blueprint** and select the repository.
+3. Render asks for `CYBERSHIELD_ADMIN_USER` and `CYBERSHIELD_ADMIN_PASSWORD`. Choose a new password with at least 12 characters. This is the only account, because the demo passwords are off.
+4. Open the `onrender.com` address that Render shows and sign in.
+
+Add the keys from "API keys" under **Environment** in Render if you want them. Change the password by editing `CYBERSHIELD_ADMIN_PASSWORD` there.
+
+**The free plan forgets your scans.** Render stops a free app after 15 minutes without visitors, and starting again takes about a minute. Each stop erases the database: scans, alerts and chats are lost, and only the account is created again. To keep them, use a paid instance with a disk. In `render.yaml`, change `plan: free` to `plan: 0.5c-512mb`, add the lines below at the level of `plan`, and add `CYBERSHIELD_DATABASE` with the value `/var/data/cybershield.sqlite3` to `envVars`.
+
+```yaml
+    disk:
+      name: data
+      mountPath: /var/data
+      sizeGB: 1
+```
+
+Sign-in is always on online, even though it is off on your own computer. `wsgi.py` refuses to start without it, with the demo passwords on, in debug mode, or without a secret key and an account. It also limits the sign-in cookie to HTTPS. Scans made online come from Render's address, not from yours, so "Website scan" cannot reach servers in your home.
+
 ## Known limits
 
 - File analysis finds suspicious traits. It does not replace antivirus software and cannot recognise every kind of malware.
 - The website scan checks configuration. It does not look for SQL injection or scripting flaws in the target.
 - Dependency scans skip packages without an exact version.
-- Rate limits live in memory and reset on restart. Before any public hosting, add a production web server, HTTPS and shared rate limits.
+- Rate limits live in memory and reset on restart, so the app must run as one server process. `render.yaml` sets this up.
 - There is no sign-up, password reset or two-step sign-in.
 - Clear old scans yourself, because the app keeps them until you delete them. The event log keeps the latest 10,000 entries.
 
 ## Code map
 
+- `wsgi.py`, `render.yaml` public hosting
 - `app.py` sign-in, dashboard, Test Lab, Demo website and request protection
 - `scans.py` pages for scanners, history, alerts, reports and assistant
 - `database.py` tables, users, events and alerts

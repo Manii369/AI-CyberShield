@@ -1,0 +1,26 @@
+# Render reads this file when you choose New > Blueprint. See "Put it online" in README.md.
+services:
+  - type: web
+    name: ai-cybershield
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt && python -m security.ml_classifier train
+    # One worker process on purpose: rate limits are kept in memory.
+    startCommand: gunicorn wsgi:app --bind 0.0.0.0:$PORT --workers 1 --threads 8 --timeout 120
+    healthCheckPath: /static/favicon.svg
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.5
+      - key: CYBERSHIELD_REQUIRE_LOGIN
+        value: "true"
+      - key: CYBERSHIELD_DEMO_ACCOUNTS
+        value: "false"
+      - key: CYBERSHIELD_CLIENT_IP_HEADER
+        value: CF-Connecting-IP
+      - key: CYBERSHIELD_SECRET_KEY
+        generateValue: true
+      # Render asks you for these two when you create the Blueprint.
+      - key: CYBERSHIELD_ADMIN_USER
+        sync: false
+      - key: CYBERSHIELD_ADMIN_PASSWORD
+        sync: false

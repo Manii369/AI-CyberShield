@@ -3,7 +3,7 @@
 {% block fields %}
 <label for="target">Link</label>
 <div class="field-row"><input id="target" class="mono" name="target" value="{{ target }}" placeholder="https://" maxlength="2048" autocomplete="off" spellcheck="false" required><button class="button button-primary" type="submit">Scan link</button></div>
-<label class="choice"><input type="checkbox" name="visit" value="1" {% if visit %}checked{% endif %}><span>Also download the page and inspect its forms and scripts. The site will see one request from this computer. Nothing is run.</span></label>
+<label class="choice"><input type="checkbox" name="visit" value="1" {% if visit %}checked{% endif %}><span>Also download the page and inspect its forms and scripts. The site will see one request from this app. Nothing is run.</span></label>
 {% endblock %}
 {% block checks %}
 <li><strong>Trained model.</strong> Compares the address with 74,000 labelled links.</li>
