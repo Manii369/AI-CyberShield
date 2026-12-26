@@ -1,0 +1,54 @@
+{% macro icon(name) -%}
+<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+{%- set paths = {
+  "dashboard": "M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z",
+  "url": "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.700l1-1",
+  "file": "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6",
+  "website": "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18",
+  "reputation": "M4 5h16v5H4zM4 14h16v5H4zM8 7.500h.01M8 16.500h.01",
+  "dependencies": "M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9",
+  "history": "M12 7v5l3 2M4 12a8 8 0 1 0 2.500-5.800M4 4v4h4",
+  "bell": "M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10 21h4",
+  "report": "M5 20V10M12 20V4M19 20v-7",
+  "chat": "M4 5h16v11H11l-5 4v-4H4z",
+  "feed": "M5 19h.01M5 12a7 7 0 0 1 7 7M5 5a14 14 0 0 1 14 14",
+  "lab": "M9 3h6M10 3v6l-5 9.500A1.700 1.700 0 0 0 6.500 21h11a1.700 1.700 0 0 0 1.500-2.500L14 9V3M7.500 15h9",
+  "search": "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4.500 4.500",
+  "menu": "M4 7h16M4 12h16M4 17h16",
+  "shield": "M12 3l7 3v5c0 5-3 8.500-7 10-4-1.500-7-5-7-10V6z",
+  "clear": "M5 12.500l4.500 4.500L19 7.500", "done": "M5 12.500l4.500 4.500L19 7.500",
+  "caution": "M12 4l9 16H3zM12 10v4M12 17h.01", "failed": "M7 7l10 10M17 7L7 17",
+  "suspicious": "M12 4l9 16H3zM12 10v4M12 17h.01",
+  "malicious": "M8 3h8l5 5v8l-5 5H8l-5-5V8zM9 9l6 6M15 9l-6 6",
+  "unknown": "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.6.300-1 .7-1 1.400M12 16.500h.01", "skipped": "M6 12h12"
+} -%}
+<path d="{{ paths[name] }}"/></svg>
+{%- endmacro %}
+
+{% macro verdict(name, kind) -%}
+<span class="verdict verdict-{{ name }}">{{ icon(name) }}{{ verdict_label(name, kind) }}</span>
+{%- endmacro %}
+
+{% macro anatomy(parts) -%}
+<div class="anatomy" role="img" aria-label="Address split into parts: {% for p in parts %}{{ p.role }} {{ p.text }}{{ ', ' if not loop.last }}{% endfor %}">
+  {%- for part in parts %}
+  <span class="seg seg-{{ part.role }}"><span class="seg-text">{{ part.text }}</span><span class="seg-label">{{ {"domain": "real domain", "userinfo": "ignored text"}.get(part.role, part.role) }}</span></span>
+  {%- endfor %}
+</div>
+{%- endmacro %}
+
+{% macro recent_scans(rows, empty) -%}
+{% if rows %}
+<ul class="scan-list">
+  {% for scan in rows %}
+  <li><a href="{{ url_for('scans.detail', scan_id=scan.id) }}">
+    <span class="scan-target">{{ scan.target }}</span>
+    <span class="scan-meta">{{ scan.created_at|friendly_time }}</span>
+    {{ verdict(scan.verdict, scan.kind) }}
+  </a></li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty">{{ empty }}</p>
+{% endif %}
+{%- endmacro %}

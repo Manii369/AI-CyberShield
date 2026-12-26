@@ -1,0 +1,13 @@
+{% extends "_scan_page.html" %}
+{% block intro %}Find known vulnerabilities in the packages your project uses.{% endblock %}
+{% block fields %}
+<label for="manifest">Contents of requirements.txt, package.json or package-lock.json</label>
+<textarea id="manifest" class="mono" name="manifest" rows="9" spellcheck="false" placeholder="flask==3.0.0&#10;requests==2.31.0" required>{{ manifest }}</textarea>
+<button class="button button-primary" type="submit">Check packages</button>
+{% endblock %}
+{% block checks %}
+<li><strong>OSV database.</strong> Every exact version is matched against published advisories, including CVE records.</li>
+<li><strong>Fix versions.</strong> Each result names the release that solves it, when one exists.</li>
+<li><strong>Privacy.</strong> Only package names and versions are sent to osv.dev.</li>
+<li><strong>Tip.</strong> Run <code>pip freeze</code> to list exact Python versions.</li>
+{% endblock %}

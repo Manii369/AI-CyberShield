@@ -1,12 +1,11 @@
+import json
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
-from flask import current_app, g, has_request_context, session
-from werkzeug.security import check_password_hash, generate_password_hash
+from flask import current_app, g
+from werkzeug.security import generate_password_hash
 
-from migrations import migrate_database
-from repositories import get_membership
-from security.event_service import record_event
+from security.results import verdict_label
 
 
 DEMO_USERS = (
@@ -24,10 +23,7 @@ DEMO_DOCUMENTS = (
 
 def get_db():
     if "db" not in g:
-        g.db = sqlite3.connect(
-            current_app.config["DATABASE"],
-            timeout=current_app.config["SQLITE_BUSY_TIMEOUT_SECONDS"],
-        )
+        g.db = sqlite3.connect(current_app.config["DATABASE"])
         g.db.row_factory = sqlite3.Row
         g.db.execute("PRAGMA foreign_keys = ON")
     return g.db
@@ -35,114 +31,157 @@ def get_db():
 
 def init_db():
     db = get_db()
-    seed_data = (
-        _seed_demo_data if current_app.config["DEMO_MODE"] else _seed_demo_documents
+    db.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY,
+            username TEXT NOT NULL UNIQUE,
+            password_hash TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS demo_documents (
+            id INTEGER PRIMARY KEY,
+            title TEXT NOT NULL,
+            content TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS security_events (
+            id INTEGER PRIMARY KEY,
+            event_type TEXT NOT NULL,
+            occurred_at TEXT NOT NULL,
+            risk_level TEXT NOT NULL CHECK (risk_level IN ('low', 'medium', 'high')),
+            detection_reason TEXT NOT NULL,
+            action_taken TEXT NOT NULL,
+            request_summary TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_security_events_occurred
+            ON security_events(occurred_at);
+        CREATE TABLE IF NOT EXISTS scans (
+            id INTEGER PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            kind TEXT NOT NULL,
+            target TEXT NOT NULL,
+            verdict TEXT NOT NULL,
+            score INTEGER NOT NULL,
+            created_at TEXT NOT NULL,
+            result_json TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_scans_user ON scans(user_id, id);
+        CREATE TABLE IF NOT EXISTS alerts (
+            id INTEGER PRIMARY KEY,
+            user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+            scan_id INTEGER REFERENCES scans(id) ON DELETE CASCADE,
+            severity TEXT NOT NULL,
+            title TEXT NOT NULL,
+            detail TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            read_at TEXT
+        );
+        CREATE INDEX IF NOT EXISTS idx_alerts_user ON alerts(user_id, id);
+        CREATE TABLE IF NOT EXISTS assistant_messages (
+            id INTEGER PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
+            source TEXT NOT NULL,
+            content TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        """
     )
-    migrate_database(db, seed_data)
-    seed_data(db)
-    if not current_app.config["DEMO_MODE"]:
-        _disable_unmodified_demo_accounts(db)
-    db.commit()
-
-
-def _seed_demo_data(db):
-    db.executemany(
-        "INSERT OR IGNORE INTO users (username, password_hash) VALUES (?, ?)",
-        ((username, generate_password_hash(password)) for username, password in DEMO_USERS),
-    )
-
-    _seed_demo_documents(db)
-    tenant_schema_exists = db.execute(
-        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'memberships'"
-    ).fetchone()
-    if tenant_schema_exists:
-        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
-        db.execute(
-            """
-            INSERT OR IGNORE INTO memberships
-                (organization_id, user_id, role, audience, created_at)
-            SELECT o.id, u.id,
-                   CASE u.username WHEN 'demo' THEN 'owner' ELSE 'admin' END,
-                   'small_business', ?
-            FROM organizations AS o
-            JOIN users AS u ON u.username IN ('demo', 'analyst')
-            WHERE o.name = 'Demo Workspace'
-            """,
-            (now,),
-        )
-
-
-def _seed_demo_documents(db):
+    if current_app.config.get("DEMO_ACCOUNTS", True):
+        existing = {row["username"] for row in db.execute("SELECT username FROM users")}
+        for username, password in DEMO_USERS:
+            if username not in existing:
+                db.execute(
+                    "INSERT OR IGNORE INTO users (username, password_hash) VALUES (?, ?)",
+                    (username, generate_password_hash(password)),
+                )
     db.executemany(
         "INSERT INTO demo_documents (title, content) "
         "SELECT ?, ? WHERE NOT EXISTS "
         "(SELECT 1 FROM demo_documents WHERE title = ?)",
         ((title, content, title) for title, content in DEMO_DOCUMENTS),
     )
+    db.commit()
 
 
-def _disable_unmodified_demo_accounts(db):
-    disabled_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    for username, demo_password in DEMO_USERS:
-        user = db.execute(
-            "SELECT id, password_hash FROM users WHERE username = ?",
-            (username,),
-        ).fetchone()
-        if user is None:
-            continue
-        try:
-            is_seeded_password = check_password_hash(
-                user["password_hash"], demo_password
-            )
-        except ValueError:
-            is_seeded_password = False
-        if is_seeded_password:
-            db.execute(
-                "UPDATE users SET disabled_at = COALESCE(disabled_at, ?) WHERE id = ?",
-                (disabled_at, user["id"]),
-            )
+def readable_event(event_type):
+    words = event_type.replace("_", " ")
+    words = words.replace("sql ", "SQL ").replace("xss ", "XSS ").replace("csrf ", "CSRF ").replace("url ", "URL ")
+    return words[:1].upper() + words[1:]
 
 
-def log_event(
-    event_type,
-    risk_level,
-    detection_reason,
-    action_taken,
-    request_summary,
-    organization_id=None,
-    *,
-    membership=None,
-    user_id=None,
-    occurred_at=None,
-    source="flask_app",
-    rule_version=None,
-    provenance=None,
-):
+def utc_now():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def set_password(username, password):
+    """Create an account, or change the password of an existing one."""
     db = get_db()
-    if user_id is None and has_request_context():
-        user_id = session.get("user_id")
-    if user_id is None and membership is not None:
-        user_id = membership["user_id"]
-    if membership is None and organization_id is not None:
-        if user_id is None:
-            raise ValueError("Workspace attribution requires an authenticated user.")
-        membership = get_membership(db, user_id, organization_id)
-        if membership is None:
-            raise ValueError("Workspace membership is not authorized.")
-    if membership is not None and organization_id is not None:
-        if membership["organization_id"] != organization_id:
-            raise ValueError("Workspace attribution does not match membership.")
-    return record_event(
-        db,
-        event_type=event_type,
-        risk_level=risk_level,
-        detection_reason=detection_reason,
-        action_taken=action_taken,
-        metadata=request_summary,
-        membership=membership,
-        user_id=user_id,
-        occurred_at=occurred_at,
-        source=source,
-        rule_version=rule_version,
-        provenance=provenance,
+    db.execute(
+        "INSERT INTO users (username, password_hash) VALUES (?, ?) "
+        "ON CONFLICT(username) DO UPDATE SET password_hash = excluded.password_hash",
+        (username, generate_password_hash(password)),
     )
+    db.commit()
+
+
+def save_scan(user_id, result):
+    """Store a scan and raise an alert when it found a threat. Returns the scan id."""
+    db = get_db()
+    data = result.to_dict()
+    scan_id = db.execute(
+        "INSERT INTO scans (user_id, kind, target, verdict, score, created_at, result_json) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (user_id, result.kind, result.target[:500], result.verdict, result.score, utc_now(),
+         json.dumps(data, ensure_ascii=True)),
+    ).lastrowid
+    if result.verdict in {"malicious", "suspicious"}:
+        add_alert(user_id, "critical" if result.verdict == "malicious" else "high",
+                  f"{verdict_label(result.verdict, result.kind)}: {result.target[:120]}", result.summary, scan_id)
+    db.commit()
+    return scan_id
+
+
+def add_alert(user_id, severity, title, detail, scan_id=None):
+    get_db().execute(
+        "INSERT INTO alerts (user_id, scan_id, severity, title, detail, created_at) "
+        "VALUES (?, ?, ?, ?, ?, ?)",
+        (user_id, scan_id, severity, title, detail, utc_now()),
+    )
+
+
+def alert_for_event(event_type, reason):
+    """Tell every user about an attack on this application, at most once per 10 minutes."""
+    db = get_db()
+    title = f"Attack blocked: {readable_event(event_type)}"
+    since = (datetime.now(timezone.utc) - timedelta(minutes=10)).isoformat(timespec="seconds")
+    if db.execute("SELECT 1 FROM alerts WHERE title = ? AND created_at > ? LIMIT 1",
+                  (title, since)).fetchone():
+        return
+    for row in db.execute("SELECT id FROM users").fetchall():
+        add_alert(row["id"], "high", title, reason)
+
+
+def log_event(event_type, risk_level, detection_reason, action_taken, request_summary):
+    db = get_db()
+    db.execute(
+        """
+        INSERT INTO security_events
+            (event_type, occurred_at, risk_level, detection_reason, action_taken, request_summary)
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        (
+            event_type,
+            utc_now(),
+            risk_level,
+            detection_reason[:240],
+            action_taken,
+            json.dumps(request_summary, ensure_ascii=True, separators=(",", ":")),
+        ),
+    )
+    db.execute(
+        "DELETE FROM security_events WHERE id <= (SELECT MAX(id) FROM security_events) - ?",
+        (current_app.config.get("MAX_EVENTS", 10000),),
+    )
+    if risk_level == "high":
+        alert_for_event(event_type, detection_reason[:240])
+    db.commit()

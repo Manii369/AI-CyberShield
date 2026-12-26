@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Reports · AI CyberShield{% endblock %}
+{% block content %}
+<header class="page-head"><div><h1>Reports</h1><p class="lead">{% if total %}{{ total }} scan{{ "" if total == 1 else "s" }} so far. {{ verdict_totals.malicious + verdict_totals.suspicious }} found a serious problem.{% else %}Results from your scans are collected here.{% endif %}</p></div>
+{% if total %}<div class="actions"><button class="button" type="button" data-print>Print or save as PDF</button><a class="button" href="{{ url_for('scans.export_csv') }}">Download CSV</a></div>{% endif %}</header>
+{% if total %}
+<section class="panel"><h2>Verdicts by scan type</h2><div class="table-wrap"><table><thead><tr><th>Type</th><th class="num">Malicious</th><th class="num">Suspicious or at risk</th><th class="num">Caution</th><th class="num">Clear</th><th class="num">Unknown</th><th class="num">Total</th></tr></thead><tbody>
+{% for row in by_kind %}<tr><td><a href="{{ url_for('scans.history', kind=row.kind) }}">{{ row.name }}</a></td>{% for v in ["malicious", "suspicious", "caution", "clear", "unknown"] %}<td class="num {{ 'zero' if not row.verdicts[v] }}">{{ row.verdicts[v] }}</td>{% endfor %}<td class="num"><strong>{{ row.total }}</strong></td></tr>{% endfor %}
+</tbody></table></div></section>
+<section class="panel"><h2>Most serious findings</h2>
+{% if top %}<div class="table-wrap"><table><thead><tr><th>Severity</th><th>Finding</th><th class="num">Times found</th><th>Latest target</th></tr></thead><tbody>
+{% for i in top %}<tr><td><span class="badge badge-{{ i.severity }}">{{ i.severity }}</span></td><td>{{ i.title }}</td><td class="num">{{ i.count }}</td><td class="mono wrap"><a href="{{ url_for('scans.detail', scan_id=i.scan_id) }}">{{ i.target }}</a></td></tr>{% endfor %}
+</tbody></table></div>{% else %}<p class="empty">Your scans have not found any problems.</p>{% endif %}</section>
+{% else %}<section class="panel"><p class="empty">Run your first scan and this page fills with verdicts and findings.</p><a class="button button-primary" href="{{ url_for('scans.url') }}">Scan a link</a></section>{% endif %}
+{% endblock %}

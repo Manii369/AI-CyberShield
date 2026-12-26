@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}{{ result.target }} · AI CyberShield{% endblock %}
+{% block content %}
+<nav class="crumbs" aria-label="Breadcrumb"><a href="{{ url_for('scans.history') }}">Scan history</a> <span>/</span> <a href="{{ url_for(kinds[result.kind][1]) }}">{{ kinds[result.kind][0] }}</a></nav>
+<header class="result-head result-{{ result.verdict }}">
+  <div class="result-main">
+    <h1 class="result-target">{{ result.target }}</h1>
+    <p class="result-verdict">{{ ui.icon(result.verdict) }}{{ verdict_label(result.verdict, result.kind) }}</p>
+    <p class="lead">{{ result.summary }}</p>
+  </div>
+  <div class="result-score">
+    {% if result.extra.grade %}
+    <p class="score-value">{{ result.extra.grade }}</p><p class="muted">Configuration grade, A to F</p>
+    {% elif result.verdict == "unknown" %}
+    <p class="score-value">–</p><p class="muted">Not enough data for a score</p>
+    {% else %}
+    <p class="score-value">{{ result.score }}</p><p class="muted">Risk score, 0 to 100</p>
+    <svg class="scale" viewBox="0 0 200 14" role="img" aria-label="Risk score {{ result.score }} of 100">
+      <rect x="0" y="5" width="68" height="4"/><rect x="70" y="5" width="48" height="4"/><rect x="120" y="5" width="48" height="4"/><rect x="170" y="5" width="30" height="4"/>
+      <circle cx="{{ 5 + result.score * 1.9 }}" cy="7" r="5"/>
+    </svg>
+    {% endif %}
+  </div>
+</header>
+<div class="actions">
+  <button class="button" type="button" data-print>Print or save as PDF</button>
+  <a class="button" href="{{ url_for('scans.export_json', scan_id=scan.id) }}">Download JSON</a>
+  <a class="button" href="{{ url_for('scans.assistant_page') }}?about=latest">Ask the assistant</a>
+  <form method="post" action="{{ url_for('scans.delete', scan_id=scan.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="link-button" type="submit">Delete scan</button></form>
+</div>
+
+{% if result.extra.anatomy %}<section class="panel"><h2>Parts of the address</h2>{{ ui.anatomy(result.extra.anatomy) }}</section>{% endif %}
+
+<div class="columns columns-result">
+  <div>
+    <section class="panel">
+      <h2>{{ result.findings|length or "No" }} finding{{ "" if result.findings|length == 1 else "s" }}</h2>
+      {% if result.findings %}
+      <ul class="findings">
+        {% for item in result.findings %}
+        <li>
+          <span class="badge badge-{{ item.severity }}">{{ item.severity }}</span>
+          <div><h3>{{ item.title }}</h3><p>{{ item.detail }}</p>
+          {% if item.fix %}<p class="fix"><strong>Fix:</strong> {{ item.fix }}</p>{% endif %}
+          <p class="source">{{ item.source }}{% if item.link %} · <a href="{{ item.link }}" rel="noopener noreferrer" target="_blank">Open advisory</a>{% endif %}</p></div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}<p class="empty">{{ "Nothing was checked successfully." if result.verdict == "unknown" else "The checks that ran found nothing to report." }}</p>{% endif %}
+    </section>
+    {% if result.extra.model %}
+    <section class="panel">
+      <h2>What the model saw</h2>
+      <p>{{ (result.extra.model.probability|percent)|capitalize }} similar to known phishing addresses. Bars to the right raise the figure and bars to the left lower it.</p>
+      {% set limit = namespace(v=1) %}{% for f in result.extra.model.factors %}{% if f.weight|abs > limit.v %}{% set limit.v = f.weight|abs %}{% endif %}{% endfor %}
+      <ul class="factors">
+        {% for f in result.extra.model.factors %}
+        {% set size = (f.weight|abs / limit.v * 96)|round(1) %}
+        <li data-tip="{{ f.name }}: {{ '%+.2f'|format(f.weight) }}"><span>{{ f.name }}</span>
+          <svg viewBox="0 0 200 14" preserveAspectRatio="none" aria-hidden="true"><line x1="100" y1="0" x2="100" y2="14"/><rect class="{{ 'raises' if f.weight > 0 else 'lowers' }}" x="{{ 101 if f.weight > 0 else 99 - size }}" y="3" width="{{ size }}" height="8"/></svg>
+          <span class="num">{{ '%+.2f'|format(f.weight) }}</span></li>
+        {% endfor %}
+      </ul>
+      <p class="note">The model only compares text patterns, so it never decides on its own that a link is malicious.</p>
+    </section>
+    {% endif %}
+    {% if result.extra.entropy %}
+    <section class="panel">
+      <h2>Randomness through the file</h2>
+      <p>Each column is one slice of the file. Tall columns are compressed or encrypted data.</p>
+      {% set n = result.extra.entropy|length %}
+      <svg class="entropy" viewBox="0 0 {{ n * 10 }} 80" preserveAspectRatio="none" role="img" aria-label="Entropy of {{ n }} slices, from {{ result.extra.entropy|min }} to {{ result.extra.entropy|max }} bits per byte">
+        {% for value in result.extra.entropy %}<rect x="{{ loop.index0 * 10 + 1 }}" y="{{ 80 - value * 10 }}" width="8" height="{{ value * 10 }}" data-tip="Slice {{ loop.index }} of {{ n }}: {{ value }} bits per byte"/>{% endfor %}
+      </svg>
+      <div class="entropy-axis"><span>Start of file</span><span>Full height is 8 bits per byte</span><span>End of file</span></div>
+    </section>
+    {% endif %}
+    {% if result.extra.sections %}
+    <section class="panel"><h2>Program sections</h2><div class="table-wrap"><table><thead><tr><th>Name</th><th class="num">Size in bytes</th><th class="num">Entropy</th></tr></thead><tbody>
+      {% for s in result.extra.sections %}<tr><td class="mono">{{ s.name }}</td><td class="num">{{ "{:,}".format(s.size) }}</td><td class="num">{{ s.entropy }}</td></tr>{% endfor %}
+    </tbody></table></div></section>
+    {% endif %}
+    {% if result.extra.links %}
+    <section class="panel"><h2>Links inside the file</h2><div class="table-wrap"><table><thead><tr><th>Address</th><th class="num">Phishing-like</th><th>Live list</th></tr></thead><tbody>
+      {% for l in result.extra.links %}<tr><td class="mono wrap">{{ l.url }}</td><td class="num">{{ l.probability|percent if l.probability is not none else "–" }}</td><td>{{ "Listed" if l.listed else "No" }}</td></tr>{% endfor %}
+    </tbody></table></div></section>
+    {% endif %}
+  </div>
+  <div>
+    <section class="panel"><h2>Details</h2><dl class="facts">
+      {% for name, value in result.facts.items() %}<div><dt>{{ name }}</dt><dd{% if name in ["SHA-256", "SHA-1", "MD5", "Addresses", "Server address"] %} class="mono"{% endif %}>{{ value }}</dd></div>{% endfor %}
+      <div><dt>Scanned</dt><dd>{{ scan.created_at|friendly_time }}</dd></div>
+    </dl></section>
+    <section class="panel"><h2>Checks</h2><ul class="checks">
+      {% for c in result.checks %}<li class="check-{{ c.status }}">{{ ui.icon(c.status) }}<span><strong>{{ c.name }}</strong>{% if c.status != "done" %} {{ "was skipped" if c.status == "skipped" else "failed" }}{% endif %}{% if c.note %}<small>{{ c.note }}</small>{% endif %}</span></li>{% endfor %}
+    </ul></section>
+  </div>
+</div>
+{% endblock %}

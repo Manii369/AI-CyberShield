@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Assistant · AI CyberShield{% endblock %}
+{% block content %}
+<header class="page-head"><div><h1>Assistant</h1><p class="lead">{% if uses_claude %}Answers come from Claude. Your question and a summary of your five latest scans are sent to Anthropic.{% else %}Built-in guide: fixed answers, not AI. It explains your latest scan and common topics. Add an Anthropic API key to get answers from Claude.{% endif %}</p></div>
+{% if messages %}<form method="post" action="{{ url_for('scans.clear_assistant') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button" type="submit">Clear conversation</button></form>{% endif %}</header>
+<section class="chat">
+{% for m in messages %}<article class="message message-{{ m.role }}" {% if loop.last %}id="latest"{% endif %}><h2>{{ "You" if m.role == "user" else "Claude" if m.source == "claude" else "Built-in guide" }}</h2><div class="message-text">{{ m.content }}</div></article>
+{% else %}<div class="suggestions"><p>Try one of these</p>{% for q in ["Explain my latest scan", "How do I spot a phishing link?", "How do I prevent SQL injection?", "What does high entropy mean?"] %}<button class="button" type="button" data-question="{{ q }}">{{ q }}</button>{% endfor %}</div>{% endfor %}
+</section>
+<form class="panel ask" method="post" data-scan><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<label for="question">Your question</label>
+<div class="field-row"><textarea id="question" name="question" rows="2" maxlength="1000" required>{{ question or ("Explain my latest scan" if request.args.get("about") == "latest" else "") }}</textarea><button class="button button-primary" type="submit">Ask</button></div></form>
+{% endblock %}

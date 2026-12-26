@@ -6,6 +6,7 @@ import json
 import os
 import pickle
 import tempfile
+import warnings
 from collections import Counter
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -248,8 +249,13 @@ def load_classifier(model_path: Path = DEFAULT_MODEL_PATH) -> LocalTextClassifie
         )
     try:
         import joblib
-
-        model = joblib.load(model_path)
+        from sklearn.exceptions import InconsistentVersionWarning
+    except ImportError:
+        return LocalTextClassifier(unavailable_reason="scikit-learn is not installed.")
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", InconsistentVersionWarning)
+            model = joblib.load(model_path)
         if not all(
             callable(getattr(model, method, None))
             for method in ("predict", "predict_proba")
@@ -258,6 +264,10 @@ def load_classifier(model_path: Path = DEFAULT_MODEL_PATH) -> LocalTextClassifie
         if set(str(label) for label in model.classes_) != set(LABELS):
             raise ValueError("Model artifact has unexpected training categories.")
         return LocalTextClassifier(model)
+    except InconsistentVersionWarning:
+        return LocalTextClassifier(
+            unavailable_reason="Model was saved by a different scikit-learn version; train it again."
+        )
     except (
         AttributeError,
         EOFError,
@@ -271,6 +281,18 @@ def load_classifier(model_path: Path = DEFAULT_MODEL_PATH) -> LocalTextClassifie
         return LocalTextClassifier(
             unavailable_reason=f"Model could not be loaded ({type(error).__name__})."
         )
+
+
+def load_or_train(model_path: Path) -> LocalTextClassifier:
+    """Load the model. Train it first if it is missing or from another scikit-learn version."""
+    classifier = load_classifier(model_path)
+    if not classifier.status.available:
+        try:
+            train_and_evaluate(model_path=model_path)
+        except (ImportError, OSError, ValueError):
+            return classifier
+        classifier = load_classifier(model_path)
+    return classifier
 
 
 def main():

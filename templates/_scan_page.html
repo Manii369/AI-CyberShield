@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ kinds[kind][0] }} · AI CyberShield{% endblock %}
+{% block content %}
+<header class="page-head"><div><h1>{{ kinds[kind][0] }}</h1><p class="lead">{% block intro %}{% endblock %}</p></div></header>
+<form class="panel scan-form" method="post" action="{{ url_for(kinds[kind][1]) }}" data-scan {% block form_attributes %}{% endblock %}>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {% block fields %}{% endblock %}
+</form>
+<div class="columns">
+  <section><h2>What is checked</h2><ul class="plain-list">{% block checks %}{% endblock %}</ul></section>
+  <section><h2>Your latest results</h2>{{ ui.recent_scans(recent, "Nothing scanned here yet.") }}</section>
+</div>
+{% endblock %}

@@ -37,16 +37,16 @@ class ModelClassifierTests(unittest.TestCase):
 
     def test_synthetic_dataset_is_balanced_unique_and_documented_by_labels(self):
         samples = load_synthetic_samples(DATASET_PATH)
-        self.assertEqual(len(samples), 60)
+        self.assertEqual(len(samples), 180)
         self.assertEqual({sample.label for sample in samples}, set(LABELS))
         self.assertEqual(len({sample.text for sample in samples}), len(samples))
 
     def test_training_produces_real_holdout_metrics_and_loadable_model(self):
         self.assertTrue(self.model_path.is_file())
-        self.assertEqual(self.metrics["test_samples"], 15)
+        self.assertEqual(self.metrics["test_samples"], 45)
         self.assertEqual(
             self.metrics["test_support_by_class"],
-            {"benign": 5, "sqli_like": 5, "xss_like": 5},
+            {"benign": 15, "sqli_like": 15, "xss_like": 15},
         )
         self.assertTrue(0.0 <= self.metrics["accuracy"] <= 1.0)
         self.assertTrue(0.0 <= self.metrics["macro_f1"] <= 1.0)

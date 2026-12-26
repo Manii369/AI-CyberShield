@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Alerts · AI CyberShield{% endblock %}
+{% block content %}
+<header class="page-head"><div><h1>Alerts</h1><p class="lead">Raised when a scan finds a threat or when this app blocks an attack.</p></div>
+{% if unread_alerts %}<form method="post" action="{{ url_for('scans.read_alerts') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button" type="submit">Mark all as read</button></form>{% endif %}</header>
+<section class="panel">
+{% if alerts %}<ul class="findings">{% for a in alerts %}<li class="{{ '' if a.read_at else 'unread' }}"><span class="badge badge-{{ a.severity }}">{{ a.severity }}</span><div><h3>{% if a.scan_id %}<a href="{{ url_for('scans.detail', scan_id=a.scan_id) }}">{{ a.title }}</a>{% else %}{{ a.title }}{% endif %}</h3><p>{{ a.detail }}</p><p class="source">{{ a.created_at|friendly_time }}{{ "" if a.read_at else " · New" }}</p></div></li>{% endfor %}</ul>
+{% else %}<p class="empty">No alerts. New ones appear here and as a message on any open page.</p>{% endif %}
+</section>
+{% endblock %}

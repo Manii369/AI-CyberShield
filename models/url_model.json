@@ -1,0 +1,21 @@
+{
+  "name": "Hashed character n-grams + lexical features, logistic regression",
+  "samples": 74203,
+  "phishing_samples": 30001,
+  "test_samples": 14519,
+  "split": "80/20 by registrable domain, seed 42",
+  "accuracy": 0.9025,
+  "precision": 0.8762,
+  "recall": 0.8715,
+  "f1": 0.8738,
+  "roc_auc": 0.9698,
+  "false_positive_rate": 0.0779,
+  "confusion": {
+    "tn": 8199,
+    "fp": 693,
+    "fn": 723,
+    "tp": 4904
+  },
+  "source": "github.com/ebubekirbbr/pdd (public phishing URL dataset)",
+  "live_check": "231 of 297 links in the OpenPhish feed of 25 December 2026 (78%)"
+}

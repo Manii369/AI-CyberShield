@@ -1,0 +1,14 @@
+{% extends "_scan_page.html" %}
+{% block intro %}Grade the security settings of a site you run or have permission to test.{% endblock %}
+{% block fields %}
+<label for="target">Website</label>
+<div class="field-row"><input id="target" class="mono" name="target" value="{{ target }}" placeholder="example.com" maxlength="2048" autocomplete="off" spellcheck="false" required><button class="button button-primary" type="submit">Scan website</button></div>
+<label class="choice"><input type="checkbox" name="authorised" value="1" required><span>I own this website or have permission to test it. The scan sends about four ordinary requests.</span></label>
+{% endblock %}
+{% block checks %}
+<li><strong>Connection.</strong> Certificate, TLS version and redirect to HTTPS.</li>
+<li><strong>Headers.</strong> Content security policy, HSTS, framing, cross-origin access and visible versions.</li>
+<li><strong>Cookies.</strong> Secure, HttpOnly and SameSite flags.</li>
+<li><strong>Exposed files.</strong> A public .git folder or .env settings file.</li>
+<li><strong>Libraries.</strong> Known vulnerabilities in recognised JavaScript libraries.</li>
+{% endblock %}

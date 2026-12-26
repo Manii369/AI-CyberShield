@@ -1,11 +1,10 @@
 {% extends "base.html" %}
-{% block title %}Request rejected · AI CyberShield{% endblock %}
+{% block title %}Error {{ code }} · AI CyberShield{% endblock %}
 {% block content %}
-<section class="error-card card">
-  <div class="error-mark">!</div>
-  <div class="card-kicker">REQUEST NOT COMPLETED · {{ code }}</div>
-  <h1>Request rejected safely</h1>
-  <p>{{ message }}</p>
-  <a class="button button-primary" href="{{ url_for('dashboard') if session.get('user_id') else url_for('login') }}">Return to safety</a>
+<section class="error-page">
+  <p class="error-code">{{ code }}</p>
+  <h1>{{ {400: "Request rejected", 401: "Sign-in needed", 404: "Page not found", 405: "Page not found", 413: "Request too large", 429: "Too many requests"}.get(code, "Something went wrong") }}</h1>
+  <p class="lead">{{ message }}</p>
+  <a class="button button-primary" href="{{ url_for('dashboard') if session.get('user_id') else url_for('login') }}">{{ "Go to the dashboard" if session.get('user_id') else "Go to sign-in" }}</a>
 </section>
 {% endblock %}
