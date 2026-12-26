@@ -32,14 +32,14 @@ These passwords are public, so the app refuses to listen on a network while they
 
 | Page | What really happens |
 | --- | --- |
-| URL and phishing | 10 structural rules, a model trained on 74,203 addresses, a live phishing list, and an optional visit to the page that looks for risky forms and scripts |
+| URL and phishing | 9 structural rules, a model trained on 59,684 addresses, a live phishing list, and an optional visit to the page that looks for risky forms and scripts |
 | File analysis | Checks type, hashes, macros, scripts, Windows program structure, PDFs, archives and embedded links, without running the file |
 | Website scan | Sends ordinary requests to a site you may test, then grades its certificate, headers, cookies, exposed files and JavaScript libraries |
 | IP and domain | Registration data, DNS, mail protection and blocklists |
 | Dependencies | Looks up exact versions from `requirements.txt` or `package.json` in the OSV vulnerability database |
 | Alerts | Raised by your malicious or suspicious scans and by attacks on this app, and shown on any open page within seconds |
 | Reports | Charts and tables from your saved scans, with CSV, JSON and print to PDF |
-| Threat intelligence | State of the live lists, a lookup, and the model's measured quality |
+| Threat intelligence | State of the live lists, and the model's measured quality |
 | Assistant | A built-in guide that explains your scans, or Claude if you add a key. Each answer names its source |
 | Test Lab and Demo website | Compare the attack rules with the injection classifier, and send simulated attacks to this app |
 
@@ -75,11 +75,11 @@ Claude uses the model `claude-opus-5-6`, which requires 30-day data retention at
 
 ## The phishing model
 
-`models/url_model.npz` is a logistic regression over character patterns and address features. It was trained on the public [ebubekirbbr/pdd](https://github.com/ebubekirbbr/pdd) dataset. Test domains never appear in training, so the score is not inflated by near copies.
+`models/url_model.npz` is a logistic regression over character patterns and address features. It was trained on the public [ebubekirbbr/pdd](https://github.com/ebubekirbbr/pdd) dataset: 74,203 addresses, of which 59,684 were used for training and 14,519 for testing. Test domains never appear in training, so the score is not inflated by near copies.
 
 | Measure | Result on 14,519 test addresses |
 | --- | --- |
-| Accuracy | 90.3% |
+| Accuracy | 90.2% |
 | Precision | 87.6% |
 | Recall | 87.2% |
 | False alarms | 7.8% of legitimate addresses |
@@ -108,7 +108,7 @@ The tests need no internet. They use temporary databases, a local web server and
 2. Scan `https://github.com/login` to show a normal result.
 3. In File analysis, use the [EICAR test file](https://www.eicar.org/download-anti-malware-testfile/), a harmless file made for testing antivirus tools. Your own antivirus may remove it first.
 4. In Dependencies, enter `flask==0.12` to see published vulnerabilities.
-5. In Demo website, search for `' OR 1=1 --`. The request is refused and an alert appears.
+5. In Demo website, search for `' OR '1'='1`. The request is refused and an alert appears. Online, Render's own firewall stops some other attacks first, such as `' OR 1=1 --`, and shows its own page.
 6. Open Reports, then ask the assistant to explain your latest scan.
 
 ## Security design

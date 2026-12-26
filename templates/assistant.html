@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Assistant · AI CyberShield{% endblock %}
 {% block content %}
-<header class="page-head"><div><h1>Assistant</h1><p class="lead">{% if uses_claude %}Answers come from Claude. Your question and a summary of your five latest scans are sent to Anthropic.{% else %}Built-in guide: fixed answers, not AI. It explains your latest scan and common topics. Add an Anthropic API key to get answers from Claude.{% endif %}</p></div>
+<header class="page-head"><div><h1>Assistant</h1><p class="lead">{% if uses_claude %}Answers come from Claude. Your question and a summary of your five latest scans are sent to Anthropic.{% else %}Built-in guide: fixed answers, not AI. It explains your latest scan and common topics.{% if not config.SEPARATE_VISITORS %} Add an Anthropic API key to get answers from Claude.{% endif %}{% endif %}</p></div>
 {% if messages %}<form method="post" action="{{ url_for('scans.clear_assistant') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button" type="submit">Clear conversation</button></form>{% endif %}</header>
 <section class="chat">
 {% for m in messages %}<article class="message message-{{ m.role }}" {% if loop.last %}id="latest"{% endif %}><h2>{{ "You" if m.role == "user" else "Claude" if m.source == "claude" else "Built-in guide" }}</h2><div class="message-text">{{ m.content }}</div></article>

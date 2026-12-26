@@ -60,7 +60,7 @@
   <h2>Try the live defences</h2>
   <p class="muted">RULE-BASED ENFORCEMENT is active on every page of this app.</p>
   <ul class="plain-list">
-    <li><strong>Block an injection.</strong> Submit one of the examples on the <a href="{{ url_for('search') }}">demo website</a>. An alert appears within ten seconds.</li>
+    <li><strong>Block an injection.</strong> Submit one of the examples on the <a href="{{ url_for('search') }}">demo website</a>. An alert appears within ten seconds.{% if config.SEPARATE_VISITORS %} The hosting provider may stop other attacks before they reach this app. You then see its page, and no alert.{% endif %}</li>
     {% if config.REQUIRE_LOGIN %}<li><strong>Trigger the sign-in lock.</strong> Sign out and enter a wrong password {{ config.FAILED_LOGIN_LIMIT }} times. Sign-in is then blocked for {{ config.FAILED_LOGIN_WINDOW // 60 }} minutes.</li>{% endif %}
   </ul>
 </section>

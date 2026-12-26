@@ -55,6 +55,7 @@ def users():
         return get_db().execute("SELECT COUNT(*) FROM users").fetchone()[0]
 
 first, second, third = (app.test_client() for _ in range(3))
+model_page = first.get("/intelligence", **extra("203.0.113.1")).text
 home = first.get("/", follow_redirects=True, **extra("203.0.113.1"))
 looked = users()
 link = scan(first, "203.0.113.1").headers["Location"]
@@ -62,6 +63,7 @@ result = {
     "opens": [home.status_code, home.request.path], "users_after_looking": looked,
     "own_scan": first.get(link, **extra("203.0.113.1")).status_code,
     "other_visitor": second.get(link, **extra("203.0.113.2")).status_code,
+    "trained_on": "59,684 addresses" in model_page, "env_hint": ".env" in model_page,
     "other_history": "paypa1" in second.get("/scans", **extra("203.0.113.2")).text,
 }
 scan(second, "203.0.113.1"), scan(second, "203.0.113.1")
@@ -123,7 +125,7 @@ class HostingTests(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(json.loads(done.stdout.splitlines()[-1]), {
             "opens": [200, "/dashboard"], "users_after_looking": 0, "own_scan": 200,
-            "other_visitor": 404, "other_history": False, "limit_ignores_cookies": 429,
+            "other_visitor": 404, "trained_on": True, "env_hint": False, "other_history": False, "limit_ignores_cookies": 429,
             "other_address": 302, "after_wipe": 404, "claude": False, "kept": 2,
         })
 

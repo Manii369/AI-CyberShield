@@ -116,7 +116,7 @@ def scan_url(raw, model, feeds, visit=False, allow_private=False, fetcher=fetch)
     result.extra["anatomy"] = anatomy(parsed)
     result.facts["Domain"] = parsed.registered_domain
     add_rule_findings(result, parsed)
-    result.check("URL rules", "done", "10 structural checks")
+    result.check("URL rules", "done", "9 structural checks")
 
     prediction = model.predict(parsed)
     probability = prediction.get("probability")
