@@ -13,6 +13,8 @@ DEMO_USERS = (
     ("analyst", "LocalLab-Analyst-2026!"),
 )
 
+VISITOR_PREFIX = "guest-"
+
 DEMO_DOCUMENTS = (
     ("Security basics", "Use unique passwords and keep software up to date."),
     ("Incident response", "Record evidence, assess impact, and follow a response plan."),
@@ -122,6 +124,25 @@ def set_password(username, password):
         (username, generate_password_hash(password)),
     )
     db.commit()
+
+
+def find_visitor(name):
+    """Return the id of a visitor without an account, or 0."""
+    row = get_db().execute("SELECT id FROM users WHERE username = ?", (name,)).fetchone()
+    return row["id"] if row else 0
+
+
+def add_visitor(name, keep):
+    """Save a visitor, who cannot sign in, and drop the oldest visitors with their scans."""
+    db = get_db()
+    db.execute("INSERT OR IGNORE INTO users (username, password_hash) VALUES (?, '')", (name,))
+    db.execute(
+        "DELETE FROM users WHERE username LIKE ? AND id NOT IN "
+        "(SELECT id FROM users WHERE username LIKE ? ORDER BY id DESC LIMIT ?)",
+        (VISITOR_PREFIX + "%", VISITOR_PREFIX + "%", keep),
+    )
+    db.commit()
+    return find_visitor(name)
 
 
 def save_scan(user_id, result):

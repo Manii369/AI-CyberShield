@@ -1,6 +1,6 @@
 # AI CyberShield
 
-A security workbench that runs on your own computer, or online behind a sign-in. It checks links, files, websites, servers and software dependencies, shows the evidence behind every verdict, and protects itself while doing so. Built with Flask, SQLite and scikit-learn.
+A security workbench that runs on your own computer or online. It checks links, files, websites, servers and software dependencies, shows the evidence behind every verdict, and protects itself while doing so. Built with Flask, SQLite and scikit-learn.
 
 ## Start it
 
@@ -141,12 +141,15 @@ Netlify cannot run this app, because it hosts static pages and short JavaScript,
 
 1. Push this folder to GitHub, with `render.yaml` at the top level. Leave out `.env`, `.venv` and `instance`.
 2. In the Render dashboard choose **New > Blueprint** and select the repository.
-3. Render asks for `CYBERSHIELD_ADMIN_USER` and `CYBERSHIELD_ADMIN_PASSWORD`. Choose a new password with at least 12 characters. This is the only account, because the demo passwords are off.
-4. Open the `onrender.com` address that Render shows and sign in.
+3. Open the `onrender.com` address that Render shows. The app opens without a sign-in.
 
-Add the keys from "API keys" under **Environment** in Render if you want them. Change the password by editing `CYBERSHIELD_ADMIN_PASSWORD` there.
+**Anyone with the address can use the app.** Each browser sees only its own scans, alerts and chats, and loses them when its cookies are cleared. Scan limits count by network address. Strangers' scans come from your Render service, so its address gets the blame if somebody misuses the website scan. The assistant always uses the built-in guide, because Claude would cost you money.
 
-**The free plan forgets your scans.** Render stops a free app after 15 minutes without visitors, and starting again takes about a minute. Each stop erases the database: scans, alerts and chats are lost, and only the account is created again. To keep them, use a paid instance with a disk. In `render.yaml`, change `plan: free` to `plan: 0.5c-512mb`, add the lines below at the level of `plan`, and add `CYBERSHIELD_DATABASE` with the value `/var/data/cybershield.sqlite3` to `envVars`.
+To ask for a password instead, set `CYBERSHIELD_REQUIRE_LOGIN` to `"true"` in `render.yaml`, and add `CYBERSHIELD_ADMIN_USER` and `CYBERSHIELD_ADMIN_PASSWORD` (at least 12 characters) under **Environment** in Render.
+
+Add the keys from "API keys" under **Environment** in Render if you want them.
+
+**The free plan forgets your scans.** Render stops a free app after 15 minutes without visitors, and starting again takes about a minute. Each stop erases the database: scans, alerts and chats are lost. To keep them, use a paid instance with a disk. In `render.yaml`, change `plan: free` to `plan: 0.5c-512mb`, add the lines below at the level of `plan`, and add `CYBERSHIELD_DATABASE` with the value `/var/data/cybershield.sqlite3` to `envVars`.
 
 ```yaml
     disk:
@@ -155,7 +158,7 @@ Add the keys from "API keys" under **Environment** in Render if you want them. C
       sizeGB: 1
 ```
 
-Sign-in is always on online, even though it is off on your own computer. `wsgi.py` refuses to start without it, with the demo passwords on, in debug mode, or without a secret key and an account. It also limits the sign-in cookie to HTTPS. Scans made online come from Render's address, not from yours, so "Website scan" cannot reach servers in your home.
+`wsgi.py` refuses to start with the demo passwords on, in debug mode, or without a secret key. It also limits the session cookie to HTTPS. Scans made online come from Render's address, not from yours, so "Website scan" cannot reach servers in your home.
 
 ## Known limits
 

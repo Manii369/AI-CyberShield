@@ -11,16 +11,12 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: 3.13.5
+      # Off: everyone who has the address can use the app, and each browser sees only its own scans.
       - key: CYBERSHIELD_REQUIRE_LOGIN
-        value: "true"
+        value: "false"
       - key: CYBERSHIELD_DEMO_ACCOUNTS
         value: "false"
       - key: CYBERSHIELD_CLIENT_IP_HEADER
         value: CF-Connecting-IP
       - key: CYBERSHIELD_SECRET_KEY
         generateValue: true
-      # Render asks you for these two when you create the Blueprint.
-      - key: CYBERSHIELD_ADMIN_USER
-        sync: false
-      - key: CYBERSHIELD_ADMIN_PASSWORD
-        sync: false

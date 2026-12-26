@@ -71,6 +71,13 @@ def scan_names():
     return {"kinds": KINDS}
 
 
+def _within_scan_limit():
+    """Count by user, or by address when a visitor could reset the count by clearing cookies."""
+    by_address = current_app.config["SEPARATE_VISITORS"]
+    key = request.remote_addr or "unknown" if by_address else session["user_id"]
+    return current_app.extensions["scan_limiter"].allow(key)
+
+
 def unread_alerts(user_id):
     return get_db().execute(
         "SELECT COUNT(*) FROM alerts WHERE user_id = ? AND read_at IS NULL", (user_id,)
@@ -92,7 +99,7 @@ def _form(kind, status=200, **values):
 
 def _run(kind, scan, **values):
     """Run a scan, save it, and show it. Errors return to the form with the input kept."""
-    if not current_app.extensions["scan_limiter"].allow(session["user_id"]):
+    if not _within_scan_limit():
         flash("You have started many scans in the last minute. Wait a moment and try again.", "error")
         return _form(kind, 429, **values)
     try:
@@ -296,6 +303,9 @@ def intelligence():
 
 @bp.post("/intelligence/refresh")
 def refresh_feeds():
+    if not _within_scan_limit():
+        flash("You have sent many requests in the last minute. Wait a moment and try again.", "error")
+        return redirect(url_for("scans.intelligence"))
     outcome = current_app.extensions["threat_feeds"].refresh_all()
     if all(outcome.values()):
         flash("Both threat lists are up to date.", "success")
@@ -350,7 +360,7 @@ def assistant_page():
     error = None
     if not question or len(question) > assistant.MAX_QUESTION:
         error = f"Enter a question of up to {assistant.MAX_QUESTION} characters."
-    elif not current_app.extensions["scan_limiter"].allow(user):
+    elif not _within_scan_limit():
         error = "You have sent many requests in the last minute. Wait a moment and try again."
     if error is None:
         recent = _recent(limit=5)

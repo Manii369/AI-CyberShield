@@ -55,6 +55,9 @@ class Config:
     MAX_EVENTS = 10000
     # Off: the app opens straight on the dashboard as the local demo user.
     REQUIRE_LOGIN = _flag("CYBERSHIELD_REQUIRE_LOGIN", "false")
+    # Set by wsgi.py when sign-in is off in public: every browser then gets its own private history.
+    SEPARATE_VISITORS = False
+    MAX_VISITORS = 2000
     DEMO_ACCOUNTS = _flag("CYBERSHIELD_DEMO_ACCOUNTS", "true")
     # Lets you scan an application on your own machine or network. Off by default.
     ALLOW_PRIVATE_TARGETS = _flag("CYBERSHIELD_ALLOW_PRIVATE_TARGETS", "false")

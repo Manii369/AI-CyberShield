@@ -15,16 +15,13 @@ if Config.DEMO_ACCOUNTS:
     raise SystemExit(
         "Refusing to start: the demo passwords are public. Set CYBERSHIELD_DEMO_ACCOUNTS=false."
     )
-if not Config.REQUIRE_LOGIN:
-    raise SystemExit(
-        "Refusing to start: without sign-in anyone could use the scanners and read the saved scans. "
-        "Set CYBERSHIELD_REQUIRE_LOGIN=true."
-    )
 if Config.DEBUG:
     raise SystemExit("Refusing to start: debug mode is unsafe in public. Remove CYBERSHIELD_DEBUG.")
 if not os.environ.get("CYBERSHIELD_SECRET_KEY"):
     raise SystemExit("Refusing to start: set CYBERSHIELD_SECRET_KEY to a long random value.")
-if not 1 <= len(ADMIN_USER) <= 80 or not 12 <= len(ADMIN_PASSWORD) <= 256:
+if Config.REQUIRE_LOGIN and not (
+    1 <= len(ADMIN_USER) <= 80 and 12 <= len(ADMIN_PASSWORD) <= 256
+):
     raise SystemExit(
         "Refusing to start: set CYBERSHIELD_ADMIN_USER, and CYBERSHIELD_ADMIN_PASSWORD "
         "with 12 to 256 characters."
@@ -55,7 +52,7 @@ class ClientAddress:
         return self.wsgi_app(environ, start_response)
 
 
-# Hosting always uses HTTPS, so browsers may send the sign-in cookie over HTTPS only.
+# Hosting always uses HTTPS, so browsers may send the session cookie over HTTPS only.
 app.config["SESSION_COOKIE_SECURE"] = True
 
 
@@ -69,6 +66,11 @@ client_ip_header = os.environ.get("CYBERSHIELD_CLIENT_IP_HEADER", "").strip()
 if client_ip_header:
     app.wsgi_app = ClientAddress(app.wsgi_app, client_ip_header)
 
-# Free hosts erase the database on every restart, so the account is saved again on each start.
-with app.app_context():
-    set_password(ADMIN_USER, ADMIN_PASSWORD)
+if app.config["REQUIRE_LOGIN"]:
+    # Free hosts erase the database on every restart, so save the account again on each start.
+    with app.app_context():
+        set_password(ADMIN_USER, ADMIN_PASSWORD)
+else:
+    app.config["SEPARATE_VISITORS"] = True
+    # Claude is paid per use, and without sign-in strangers would spend the owner's money.
+    app.config["ASSISTANT_USES_CLAUDE"] = False

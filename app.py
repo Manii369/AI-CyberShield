@@ -21,7 +21,17 @@ from werkzeug.exceptions import RequestEntityTooLarge
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from config import Config
-from database import DEMO_USERS, get_db, init_db, log_event, readable_event, set_password
+from database import (
+    DEMO_USERS,
+    VISITOR_PREFIX,
+    add_visitor,
+    find_visitor,
+    get_db,
+    init_db,
+    log_event,
+    readable_event,
+    set_password,
+)
 from security.detection import inspect_request, inspect_text
 from security.failed_logins import FailedLoginMonitor
 from security.ml_classifier import get_demo_samples, load_classifier, load_or_train
@@ -99,12 +109,15 @@ def create_app(test_config=None):
         if request.endpoint == "static":
             return None
 
-        if not current_app.config["REQUIRE_LOGIN"]:
-            open_local_session()
-
         limits = UPLOAD_LIMITS.get(request.endpoint)
         if limits:
             request.max_content_length = request.max_form_memory_size = limits
+
+        if not current_app.config["REQUIRE_LOGIN"]:
+            if current_app.config["SEPARATE_VISITORS"]:
+                open_visitor_session()
+            else:
+                open_local_session()
 
         detected = inspect_request(request, ANALYSIS_FIELDS.get(request.endpoint, ()))
         if detected:
@@ -137,11 +150,7 @@ def create_app(test_config=None):
                 return redirect(url_for("login"))
 
         if request.method == "POST":
-            supplied_token = request.form.get("csrf_token", "")
-            expected_token = session.get("csrf_token", "")
-            if not expected_token or not hmac.compare_digest(
-                supplied_token.encode("utf-8", "surrogatepass"), expected_token.encode()
-            ):
+            if not csrf_token_matches():
                 g.event_type = "csrf_rejected"
                 g.risk_level = "medium"
                 g.detection_reason = "Missing or invalid CSRF token."
@@ -444,6 +453,31 @@ def open_local_session():
     if session.get("user_id") != user["id"]:
         session["user_id"] = user["id"]
         session["username"] = username
+
+
+def csrf_token_matches():
+    supplied = request.form.get("csrf_token", "")
+    expected = session.get("csrf_token", "")
+    return bool(expected) and hmac.compare_digest(
+        supplied.encode("utf-8", "surrogatepass"), expected.encode()
+    )
+
+
+def open_visitor_session():
+    """Give each browser its own history, because everyone can open the app without sign-in.
+
+    The random name in the signed cookie identifies the visitor. The number alone would not do:
+    a free host erases the database, and the same number then belongs to somebody else.
+    Visitors who only look around are user 0, who owns nothing. The first form creates the user.
+    """
+    name = session.get("username", "")
+    if not name.startswith(VISITOR_PREFIX):
+        name = session["username"] = VISITOR_PREFIX + secrets.token_hex(16)
+    user_id = find_visitor(name)
+    if user_id == 0 and request.method == "POST" and csrf_token_matches():
+        user_id = add_visitor(name, current_app.config["MAX_VISITORS"])
+    if session.get("user_id") != user_id:
+        session["user_id"] = user_id
 
 
 def require_login():
